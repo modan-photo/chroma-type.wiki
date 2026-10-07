@@ -109,9 +109,9 @@ MVP 阶段暂不包含：
 | 框架 | React + TypeScript |
 | 构建 | Vite |
 | 路由 | React Router，GitHub Pages 下使用 HashRouter |
-| 样式 | Tailwind CSS + CSS Variables |
+| 样式 | `tailwindcss@4.3.3` + `@tailwindcss/vite@4.3.3` + CSS Variables |
 | 状态 | 会话内状态管理（具体选型见技术架构） |
-| 色彩计算 | culori / colorjs.io |
+| 色彩计算 | `colorjs.io@0.7.1`，通过项目适配器使用 `colorjs.io/fn` |
 | 字体 | 构建时打包的开放字体 + 会话级本地字体预览 |
 | 测试 | Vitest + Testing Library |
 | 国际化 | i18n，MVP 完整交付简体中文 |

@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.3 |
+| 版本 | 0.5 |
 | 状态 | Draft |
 | 日期 | 2026-10-07 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
@@ -33,6 +33,8 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | 2026-10-07 | 0.1 | 根据 PRD、Feature Design、Wiki 首页和主仓库现状建立初稿 | TBD |
 | 2026-10-07 | 0.2 | 明确随应用打包的 typeface 元数据 JSON 结构 | TBD |
 | 2026-10-07 | 0.3 | 注明 typeface 元数据字段设计来源于 Google Fonts 元数据模型 | TBD |
+| 2026-10-07 | 0.4 | 确认 `colorjs.io@0.7.1` 色彩计算方案并关闭 ISSUE-001 | TBD |
+| 2026-10-07 | 0.5 | 确认 Tailwind CSS v4 应用集成与 P1 导出格式并关闭 ISSUE-002 | TBD |
 
 ## 2. 概述
 
@@ -97,7 +99,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | `PR-A11Y-002` | 5.2.2.2 色彩计算组件 | P1 更高对比度提示，不修改颜色 |
 | `PR-A11Y-003` | 3.6 横切设计；7.1 UI 总览；测试设计 | 语义 HTML、焦点、状态播报和 200% 缩放 |
 | `PR-EXP-001` | 5.2.2.3 复制与导出组件；6.4.4 CSS 生成 | 按原始顺序生成 CSS Variables |
-| `PR-EXP-002` | 5.2.2.3 复制与导出组件；6.3 导出数据 | P1 JSON 和 Tailwind 片段 |
+| `PR-EXP-002` | 5.2.2.3 复制与导出组件；6.3 导出数据；6.4.5 Tailwind CSS v4 主题片段生成 | P1 JSON 和 Tailwind v4 片段 |
 | `PR-EXP-003` | 5.2.2.3 复制与导出组件；6.3 导出数据 | P1 调色板和字体预览图片 |
 | `PR-CLR-001`、`PR-CLR-002`、`PR-CLR-003`、`PR-CLR-004`、`PR-CLR-005` | 9. Outstanding Issues | 已延期，不属于 MVP 实现范围 |
 | `PR-I18N-001` | 5.2.1.2 国际化组件；6.1.3 翻译资源 | 内置中文资源、回退和构建校验 |
@@ -144,14 +146,14 @@ flowchart LR
 | 语言 | TypeScript `~6.0.2` 已安装 | 业务模型、组件契约和构建脚本使用严格类型 |
 | 构建 | Vite `8.3.0` 已安装 | 应用构建前先执行调色板和 i18n 校验 |
 | 路由 | 未安装 | 使用 React Router `HashRouter`；具体依赖版本随实现锁定 |
-| 样式 | 当前为模板 CSS | 采用 Tailwind CSS 与 CSS Variables；具体版本待确认 |
+| 样式 | 当前为模板 CSS | 精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`，采用 Tailwind CSS v4 CSS-first 配置与 CSS Variables |
 | 状态 | 仅模板组件本地状态 | React 组件/Context 会话状态与 URL 查询参数；MVP 不引入持久状态层 |
-| 色彩计算 | 未安装 | 在 `culori` 与 `colorjs.io` 中确认一个实现库，业务层通过自有适配接口调用 |
+| 色彩计算 | 未安装 | 精确锁定 `colorjs.io@0.7.1`，使用 `colorjs.io/fn` 并通过自有适配器调用 |
 | 国际化 | 未安装 | `i18next` + `react-i18next`，资源随构建打包 |
 | 测试 | 未安装 | Vitest + Testing Library；浏览器端自动化工具 TBD |
 | 部署 | 未配置 | GitHub Actions 构建并发布 `dist` 到 GitHub Pages |
 
-依赖版本以首次安装后提交的 `package-lock.json` 为准。业务代码不得直接依赖色彩库的具体返回结构，应通过色彩适配器隔离后续替换成本。
+已确认的 Tailwind CSS 与 Color.js 使用精确版本；其他依赖版本在首次安装时确认并以提交的 `package-lock.json` 为准。业务代码不得直接依赖色彩库的具体返回结构，应通过色彩适配器隔离后续替换成本。
 
 ### 3.3 设计决策
 
@@ -178,6 +180,14 @@ flowchart LR
 
 > **DD-008 — 打包字体按 typeface 保存结构化元数据。**  
 > 每个随应用发布的 typeface 使用一个 JSON 文档记录字族、设计者、许可证、分类、加入日期、字体文件、字符子集和固定来源提交。字段设计来源于 Google Fonts 字体目录使用的 `METADATA.pb` 元数据模型；ChromaType 将其中采用的 Protocol Buffer 表达转换为标准 JSON，`fonts` 与 `subsets` 分别使用 JSON 数组，不增加未经确认的字段。
+
+> **DD-009 — 使用 Color.js 作为色彩计算实现。**
+>
+> 精确锁定 `colorjs.io@0.7.1`，不使用 `^` 或 `~` 版本范围；构建脚本和浏览器运行时均使用可 tree-shaking 的 `colorjs.io/fn` 函数式入口。项目通过 `src/shared/color/adapter.ts` 隔离第三方类型和 API，业务层自行执行已确认的精度与字符串格式化规则。
+
+> **DD-010 — 使用 Tailwind CSS v4 的 CSS-first 集成与导出格式。**
+>
+> 应用精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`，通过 Vite 插件接入，并在样式入口使用 `@import "tailwindcss";`。P1 Tailwind 导出只面向 Tailwind CSS v4，生成顶层 `@theme` 颜色变量，不生成 v3 JavaScript 配置，也不清空默认颜色主题。
 
 ### 3.4 目标目录结构
 
@@ -484,7 +494,13 @@ flowchart TB
 **目的：** 为显示、复制、筛选派生和对比度提供与 UI 解耦的纯函数接口。  
 **输入：** 规范化 HEX 或内部完整精度颜色。  
 **输出：** RGB、HSL、OKLCH、sRGB 映射信息、对比度结果。  
-**依赖：** 自有 `ColorAdapter` 接口及待确认的第三方色彩库。  
+**依赖：** `colorjs.io@0.7.1` 的 `colorjs.io/fn` 入口，仅允许由 `src/shared/color/adapter.ts` 导入。UI、构建脚本和其他业务模块不得直接使用 Color.js 对象或返回结构。
+
+**适配器能力：** 解析不透明颜色；转换 RGB、HSL 和 OKLCH；检查并映射到 sRGB；计算 WCAG 对比度。色域映射固定使用 `srgb` 目标和 `css` 方法。
+
+**格式化边界：** Color.js 提供完整精度数值；项目适配器或上层格式化器负责大写 HEX、位数限制和末尾零删除，不使用格式化结果参与后续计算。
+
+**输入限制：** MVP 拒绝带 Alpha 的颜色输入或产物，不以丢弃 Alpha 的方式静默接受。
 **失败行为：** 构建时非法颜色直接报错；运行时遇到损坏产物时返回显式错误，不猜测修复。
 
 ##### 5.2.2.3 复制与导出组件
@@ -493,6 +509,8 @@ flowchart TB
 **输入：** 一个调色板、所属数据集元数据、目标格式。  
 **输出：** 单色文本、整组文本、CSS Variables；P1 输出 JSON、Tailwind 或 PNG。  
 **失败行为：** Clipboard 拒绝时展示可选择文本；图片导出时字体未完成加载则阻止导出并提示。
+
+P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注释和顶层 `@theme` 块，不在片段中重复生成 `@import "tailwindcss";`；调用方可将片段加入已经导入 Tailwind 的 CSS 入口。导出不得包含 `--color-*: initial` 或等价重置，以免移除默认主题颜色。
 
 #### 5.2.3 字体预览域
 
@@ -543,12 +561,16 @@ flowchart TB
 
 | 测试层级 | 覆盖内容 | 目标工具 |
 | --- | --- | --- |
-| 单元测试 | 色值格式化、对比度、OKLCH 分类、排序稳定性、CSS/JSON 序列化、参数钳制 | Vitest |
+| 单元测试 | 色值格式化、对比度、OKLCH 分类、排序稳定性、CSS/JSON/Tailwind v4 序列化、参数钳制 | Vitest |
 | Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、确定性输出 | Vitest + 构建脚本 |
 | 组件测试 | 数据集选择、复制降级、字体错误、参数恢复、i18n 缺失键、键盘操作 | Testing Library |
 | 路由测试 | 六个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
 | 浏览器验收 | 320px、200% 缩放、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace | 自动化工具 TBD + 人工审查 |
 | 发布冒烟 | `/chroma-type/` 资源、Hash 深链接、数据与字体文件、无阻断控制台异常 | 部署后检查，工具 TBD |
+
+色彩适配器至少包含以下固定回归：黑色与白色对比度为 `21:1`；HEX 与 RGB/HSL/OKLCH 转换满足显示精度；色域外颜色能够被识别并通过 `css` 方法映射到 sRGB；带 Alpha 输入被拒绝；构建分类使用未舍入数值。
+
+Tailwind v4 导出至少验证：只生成四个 `--color-palette-*` 变量；变量顺序与调色板原始顺序一致；色值为大写六位 HEX；输出包含数据集、调色板、来源和许可证注释；结果可作为合法 CSS 解析；不包含 `@import`、JavaScript 配置或默认主题重置。
 
 ## 6. 数据设计
 
@@ -641,7 +663,24 @@ flowchart LR
 
 CSS 导出按照调色板原始顺序生成 `--palette-color-1` 至 `--palette-color-4`，包裹在单个 `:root` 块内。输出使用大写 HEX，不依赖具体 CSS 框架。
 
-#### 6.4.5 会话字体转换
+#### 6.4.5 Tailwind CSS v4 主题片段生成
+
+P1 Tailwind 导出使用 UTF-8 文本，按调色板原始顺序生成 `--color-palette-1` 至 `--color-palette-4`。片段以单行注释记录数据集、调色板、来源和许可证，随后输出顶层 `@theme` 块。色值固定为大写六位 HEX。该命名分别生成 `bg-palette-1`、`text-palette-1`、`border-palette-1` 等 Tailwind 工具类。
+
+```css
+/* Dataset: Example; Palette: Example 01; Source: example.org; License: CC0 */
+
+@theme {
+  --color-palette-1: #264653;
+  --color-palette-2: #2A9D8F;
+  --color-palette-3: #E9C46A;
+  --color-palette-4: #F4A261;
+}
+```
+
+序列化器不得生成 `@import "tailwindcss";`、`tailwind.config.js` 内容或默认主题重置。若未来需要支持 Tailwind CSS v3，必须作为独立导出目标设计，不得改变此 v4 格式的含义。
+
+#### 6.4.6 会话字体转换
 
 本地文件通过 `File.arrayBuffer()` 读取并传入 `FontFace`。系统不修改、转换或上传字体二进制。加载完成前不应用字体；失败时丢弃失败对象并保持先前有效字体。
 
@@ -794,16 +833,21 @@ flowchart TD
 
 | ID | 事项 | 影响 | 状态 |
 | --- | --- | --- | --- |
-| `ISSUE-001` | 在 `culori` 与 `colorjs.io` 中确定色彩计算库及锁定版本 | 色值转换、OKLCH、色域映射、对比度与构建脚本 | Open |
-| `ISSUE-002` | 确定 Tailwind CSS 应用版本及 P1 Tailwind 导出目标语法 | 样式构建和导出兼容性 | Open |
 | `ISSUE-003` | 确定各开放数据集的固定版本、首发分配和最终许可证审查结果 | 48 组内容、归属和再分发 | Open |
 | `ISSUE-004` | 按已确认的 typeface 元数据结构填写并固定 IBM Plex 的实际版本、来源提交、文件清单和校验和 | 可重复构建、体积和许可证追溯 | Open |
 | `ISSUE-005` | 提供正式视觉稿或设计系统 | 组件视觉、间距、断点和最终页面布局 | Open |
 | `ISSUE-006` | 定义目标设备/网络基线及 LCP、INP、CLS 预算 | 性能验收 | Open |
 | `ISSUE-007` | 选择浏览器端自动化和可访问性检查工具 | 跨浏览器、320px、200% 缩放和键盘回归 | Open |
-| `ISSUE-008` | 在首次安装时锁定 React Router、i18next、Tailwind、Vitest 与 Testing Library 的兼容版本 | 构建稳定性和维护策略 | Open |
+| `ISSUE-008` | 在首次安装时锁定 React Router、i18next、Vitest 与 Testing Library 的兼容版本 | 构建稳定性和维护策略 | Open |
 
-### 9.3 已延期能力
+### 9.3 已确认事项
+
+| ID | 决策 | 确认日期 |
+| --- | --- | --- |
+| `ISSUE-001` | 使用 `colorjs.io@0.7.1` 的 `colorjs.io/fn` 入口；通过项目色彩适配器封装，固定使用 sRGB 目标和 `css` 色域映射方法，并由项目代码执行格式化及 Alpha 限制。 | 2026-10-07 |
+| `ISSUE-002` | 精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`；应用使用 Vite 插件和 CSS-first 配置；P1 导出使用 Tailwind CSS v4 顶层 `@theme` 变量，不包含 `@import`、v3 JavaScript 配置或默认主题重置。 | 2026-10-07 |
+
+### 9.4 已延期能力
 
 `PR-CLR-001`、`PR-CLR-002`、`PR-CLR-003`、`PR-CLR-004`、`PR-CLR-005` 对应的独立转换器、渐变、和谐色、图片取色和色盲模拟暂不设计组件或运行时入口。未来启用任一能力时，应先更新 PRD、Feature Design 和本文，再进入实现。
 
@@ -824,6 +868,12 @@ flowchart TD
 | [MDN Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) | 剪贴板写入与失败边界 | 2026-10-07 检查 |
 | [Google Fonts Metadata Guide](https://github.com/googlefonts/googlefonts.github.io/blob/main/gf-guide/metadata.md) | typeface 元数据字段及 `METADATA.pb` 语义来源 | 2026-10-07 检查 |
 | [Google Fonts Repository README](https://github.com/google/fonts/blob/main/README.md) | 字体家族目录与 `METADATA.pb` 文件组织说明 | 2026-10-07 检查 |
+| [Color.js](https://github.com/color-js/color.js) | 色彩空间、TypeScript 类型与函数式入口 | 2026-10-07 检查 |
+| [Color.js Gamut Mapping](https://colorjs.io/docs/gamut-mapping.html) | sRGB 与 CSS 色域映射方法 | 2026-10-07 检查 |
+| [Color.js Contrast](https://colorjs.io/docs/contrast) | WCAG 对比度计算 | 2026-10-07 检查 |
+| [Tailwind CSS：Using Vite](https://tailwindcss.com/docs/installation/using-vite) | Tailwind CSS v4 的 Vite 插件与样式入口配置 | 2026-10-07 检查 |
+| [Tailwind CSS：Theme variables](https://tailwindcss.com/docs/theme) | `@theme`、`--color-*` 变量与生成工具类 | 2026-10-07 检查 |
+| [Tailwind CSS package](https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/package.json) | 已确认的 `4.3.3` 版本依据 | 2026-10-07 检查 |
 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | 产品可访问性发布基线 | 2026-10-07 检查 |
 
 ## 11. 术语表
