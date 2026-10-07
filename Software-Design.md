@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.9 |
+| 版本 | 1.0 |
 | 状态 | Draft |
 | 日期 | 2026-10-07 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
@@ -39,6 +39,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | 2026-10-07 | 0.7 | 固定 IBM Plex 字体版本、来源提交、WOFF2 文件及 SHA-256 并关闭 ISSUE-004 | TBD |
 | 2026-10-07 | 0.8 | 确认“中性工作室”视觉设计系统、主题 Token、响应式规则和组件视觉基线并关闭 ISSUE-005 | TBD |
 | 2026-10-07 | 0.9 | 确认目标设备、Slow 4G 网络基线、性能预算和 IBM Plex Sans SC 延迟加载规则并关闭 ISSUE-006 | TBD |
+| 2026-10-07 | 1.0 | 确认 Playwright、axe-core、Lighthouse CI 和人工无障碍检查组成的浏览器验收方案并关闭 ISSUE-007 | TBD |
 
 ## 2. 概述
 
@@ -154,7 +155,7 @@ flowchart LR
 | 状态 | 仅模板组件本地状态 | React 组件/Context 会话状态与 URL 查询参数；MVP 不引入持久状态层 |
 | 色彩计算 | 未安装 | 精确锁定 `colorjs.io@0.7.1`，使用 `colorjs.io/fn` 并通过自有适配器调用 |
 | 国际化 | 未安装 | `i18next` + `react-i18next`，资源随构建打包 |
-| 测试 | 未安装 | Vitest + Testing Library；浏览器端自动化工具 TBD |
+| 测试 | 未安装 | Vitest + Testing Library；Playwright Test 执行浏览器回归，axe-core 执行自动无障碍扫描，Lighthouse CI 执行性能门禁 |
 | 部署 | 未配置 | GitHub Actions 构建并发布 `dist` 到 GitHub Pages |
 
 已确认的 Tailwind CSS 与 Color.js 使用精确版本；其他依赖版本在首次安装时确认并以提交的 `package-lock.json` 为准。业务代码不得直接依赖色彩库的具体返回结构，应通过色彩适配器隔离后续替换成本。
@@ -201,6 +202,10 @@ flowchart LR
 >
 > 生产构建在 360 × 800 CSS px、DPR 2、150ms RTT、1.6Mbps 下载、750Kbps 上传和 4 倍 CPU 降速条件下执行冷缓存测量。MVP 不引入真实用户监控 SDK；发布判断使用可重复的实验室测试，未来具备足够公开字段数据时再补充第 75 百分位评估。
 
+> **DD-013 — 浏览器验收采用 Playwright、axe-core 与 Lighthouse CI 分层执行。**
+>
+> Playwright Test 负责跨浏览器功能、键盘与响应式回归，`@axe-core/playwright` 负责可自动检测的 WCAG 2.2 A/AA 规则，Lighthouse CI 负责第 9.1 节的加载指标和资源预算。自动扫描不能替代真实缩放、键盘、屏幕阅读器和人工判断，因此候选版本保留人工发布检查。
+
 ### 3.4 目标目录结构
 
 ```text
@@ -215,6 +220,11 @@ chroma-type/
 ├─ scripts/
 │  ├─ palettes/
 │  └─ i18n/
+├─ tests/
+│  ├─ e2e/
+│  ├─ accessibility/
+│  ├─ performance/
+│  └─ fixtures/
 ├─ public/
 │  ├─ fonts/<typeface>/
 │  │  ├─ metadata.json
@@ -242,6 +252,9 @@ chroma-type/
 │  │     ├─ typography.json
 │  │     └─ about.json
 │  └─ main.tsx
+├─ playwright.config.ts
+├─ lighthouserc.cjs
+├─ budgets.json
 └─ vite.config.ts
 ```
 
@@ -579,7 +592,7 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 
 **职责：** 在合并与发布前执行静态检查、单元测试、组件测试、生产构建和部署。  
 **需求：** 非功能需求、MVP 发布验收。  
-**目标流水线：** `npm ci` → lint → i18n 校验 → 调色板编译 → 测试 → 应用构建 → Pages artifact → deploy。任一步失败均不得发布新产物。
+**目标流水线：** `npm ci` → lint → i18n 校验 → 调色板编译 → 单元/组件测试 → 应用构建 → Playwright/axe 浏览器验收 → Lighthouse CI → Pages artifact → deploy。任一步失败均不得发布新产物。
 
 ### 5.3 测试设计
 
@@ -589,13 +602,40 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 | Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、字体白名单/SHA-256、确定性输出 | Vitest + 构建脚本 |
 | 组件测试 | 数据集选择、复制降级、字体错误、参数恢复、i18n 缺失键、键盘操作 | Testing Library |
 | 路由测试 | 六个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
-| 浏览器验收 | 320px、200% 缩放、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace | 自动化工具 TBD + 人工审查 |
-| 性能验收 | 五个代表性路由、Slow 4G、4 倍 CPU、冷/暖缓存、Core Web Vitals、TBT、资源体积和交互更新延迟 | 自动化工具由 ISSUE-007 确定 |
-| 发布冒烟 | `/chroma-type/` 资源、Hash 深链接、数据与字体文件、无阻断控制台异常 | 部署后检查，工具 TBD |
+| 浏览器验收 | 320px、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace、键盘流程 | Playwright Test + 人工审查 |
+| 自动无障碍检查 | 六个页面及关键展开、错误、空数据和加载完成状态中的 WCAG 2.2 A/AA 可检测规则 | `@axe-core/playwright` |
+| 性能验收 | 五个代表性路由、Slow 4G、4 倍 CPU、冷/暖缓存、Core Web Vitals、TBT、资源体积和交互更新延迟 | Lighthouse CI + Playwright Test |
+| 发布冒烟 | `/chroma-type/` 资源、Hash 深链接、数据与字体文件、无阻断控制台异常 | Playwright Test + 部署后人工检查 |
 
 色彩适配器至少包含以下固定回归：黑色与白色对比度为 `21:1`；HEX 与 RGB/HSL/OKLCH 转换满足显示精度；色域外颜色能够被识别并通过 `css` 方法映射到 sRGB；带 Alpha 输入被拒绝；构建分类使用未舍入数值。
 
 Tailwind v4 导出至少验证：只生成四个 `--color-palette-*` 变量；变量顺序与调色板原始顺序一致；色值为大写六位 HEX；输出包含数据集、调色板、来源和许可证注释；结果可作为合法 CSS 解析；不包含 `@import`、JavaScript 配置或默认主题重置。
+
+#### 5.3.1 Playwright 浏览器矩阵
+
+| 项目 | 视口 | 用途 |
+| --- | --- | --- |
+| `chromium-desktop` | 1440 × 900 | 桌面主流程、剪贴板、字体与视觉基线 |
+| `firefox-desktop` | 1440 × 900 | Firefox 功能与键盘回归 |
+| `webkit-desktop` | 1440 × 900 | WebKit 功能与键盘回归 |
+| `chromium-mobile` | 360 × 800，DPR 2 | 移动布局与触控目标 |
+| `chromium-compact` | 320 × 800 | 最小支持宽度与内容回流 |
+
+自动化必须覆盖六个 HashRouter 页面、无效路由、数据集选择、无限滚动及“加载更多”、调色板格式切换、复制成功与降级、内置/会话字体加载、排版参数、观察模式和恢复默认值。键盘用例至少覆盖 Tab、Shift+Tab、Enter、Space、Escape、对话框关闭后的焦点恢复，以及全部核心操作不存在仅悬停入口。
+
+视觉回归只在固定 CI 系统的 Chromium 中为 320px、768px 和 1440px 生成基线，避免不同操作系统和浏览器字体栅格化导致无效差异。失败时保留截图、视频、控制台输出和 Playwright trace；trace 使用 `on-first-retry`，不得上传第三方服务。Playwright 随包浏览器用于持续集成；候选版本仍需在可获得的当前稳定版和前一主版本真实浏览器中执行发布冒烟。
+
+#### 5.3.2 axe-core 规则与例外
+
+axe 扫描使用 `wcag2a`、`wcag2aa`、`wcag21a`、`wcag21aa` 和 `wcag22aa` 标签，并在页面稳定及菜单、对话框、加载完成、错误和空数据等关键状态展开后执行。所有检测到的 A/AA 违规均阻止发布，不按 impact 等级放行；`incomplete` 结果进入人工复核。
+
+禁止页面级或大范围 `exclude()`。临时例外必须精确记录规则 ID、元素选择器、影响、原因、关联 GitHub Issue 和移除条件；无关联事项的例外不得合并。完整 JSON 结果保存为 CI artifact，不发送到第三方。
+
+#### 5.3.3 Lighthouse CI 与人工发布检查
+
+Lighthouse CI 使用第 9.1 节的五个路由、五次采样、Slow 4G、4 倍 CPU 和资源预算，执行本地 `collect` 与 `assert`。LCP、CLS、TBT 及资源体积直接作为构建断言；INP 和具体交互延迟由 Playwright 的真实交互场景补充。报告保存为 GitHub Actions artifact，不使用 Lighthouse CI 临时公共上传服务。
+
+每个 MVP 候选版本至少人工验证一次：Chrome 与 Firefox 的真实 200% 缩放；仅键盘完成调色板和字体两条核心流程；Windows Chrome + NVDA 的标题、表单名称、错误信息和 live region 冒烟；`prefers-reduced-motion`；浅色/深色系统主题；真实剪贴板；本地字体文件。自动化通过不代表 WCAG 2.2 Level AA 整体合规，人工发现的阻断问题同样阻止发布。
 
 ## 6. 数据设计
 
@@ -988,8 +1028,7 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | ID | 事项 | 影响 | 状态 |
 | --- | --- | --- | --- |
 | `ISSUE-003` | 进一步细化首发数据集功能，再确定开放数据集清单、固定版本、首发分配、编排规则和最终许可证审查结果 | 48 组内容、交互范围、归属和再分发 | 待处理 |
-| `ISSUE-007` | 选择浏览器端自动化和可访问性检查工具 | 跨浏览器、320px、200% 缩放和键盘回归 | Open |
-| `ISSUE-008` | 在首次安装时锁定 React Router、i18next、Vitest 与 Testing Library 的兼容版本 | 构建稳定性和维护策略 | Open |
+| `ISSUE-008` | 在首次安装时锁定 React Router、i18next、Vitest、Testing Library、Playwright Test、axe-core 与 Lighthouse CI 的兼容版本 | 构建稳定性和维护策略 | Open |
 
 ### 9.3 已确认事项
 
@@ -1000,6 +1039,7 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | `ISSUE-004` | 从 IBM Plex 官方发布包固定四个 typeface；各使用 normal 400/500/600/700 的静态 WOFF2，共 16 个文件；完整来源提交、文件大小和 SHA-256 见第 6.1.3 节，校验和使用独立 `checksums.sha256` 保存。 | 2026-10-07 |
 | `ISSUE-005` | 采用“中性工作室”设计系统；固定浅色/深色语义 Token、IBM Plex 界面字体、4px 间距序列、三档响应式布局和组件视觉基线；应用主题与调色板数据、字体观察模式保持隔离。 | 2026-10-07 |
 | `ISSUE-006` | 采用 360 × 800、Slow 4G 和 4 倍 CPU 降速作为移动性能基线；固定 LCP ≤ 2.5s、INP ≤ 200ms、CLS ≤ 0.1、TBT ≤ 200ms 及资源体积预算，并为 IBM Plex Sans SC 采用非阻塞延迟加载和独立 25s 预览就绪预算。 | 2026-10-07 |
+| `ISSUE-007` | 使用 Playwright Test 执行 Chromium、Firefox、WebKit、移动端和 320px 浏览器回归，使用 `@axe-core/playwright` 检查 WCAG 2.2 A/AA 可检测规则，使用 Lighthouse CI 执行性能门禁，并保留真实 200% 缩放、键盘和 NVDA 人工发布检查。 | 2026-10-07 |
 
 ### 9.4 已延期能力
 
@@ -1031,6 +1071,11 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | [Tailwind CSS：Using Vite](https://tailwindcss.com/docs/installation/using-vite) | Tailwind CSS v4 的 Vite 插件与样式入口配置 | 2026-10-07 检查 |
 | [Web Vitals](https://web.dev/articles/vitals) | LCP、INP、CLS 的“良好”阈值与第 75 百分位判定方法 | 2026-10-07 检查 |
 | [Lighthouse Network Throttling](https://github.com/GoogleChrome/lighthouse/blob/main/docs/throttling.md) | Slow 4G 网络参数、4 倍 CPU 降速和测试可比性限制 | 2026-10-07 检查 |
+| [Playwright Browsers](https://playwright.dev/docs/browsers) | Chromium、Firefox、WebKit 和多项目浏览器配置 | 2026-10-07 检查 |
+| [Playwright Accessibility Testing](https://playwright.dev/docs/accessibility-testing) | `@axe-core/playwright` 集成方式及自动检查边界 | 2026-10-07 检查 |
+| [Playwright Trace Viewer](https://playwright.dev/docs/trace-viewer) | CI 失败 trace 的记录与本地诊断 | 2026-10-07 检查 |
+| [axe-core API](https://github.com/dequelabs/axe-core/blob/develop/doc/API.md) | WCAG 2.0、2.1、2.2 A/AA 标签定义 | 2026-10-07 检查 |
+| [Lighthouse CI Configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html) | 多次采样、指标断言与资源预算配置 | 2026-10-07 检查 |
 | [Tailwind CSS：Theme variables](https://tailwindcss.com/docs/theme) | `@theme`、`--color-*` 变量与生成工具类 | 2026-10-07 检查 |
 | [Tailwind CSS package](https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/package.json) | 已确认的 `4.3.3` 版本依据 | 2026-10-07 检查 |
 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | 产品可访问性发布基线 | 2026-10-07 检查 |
