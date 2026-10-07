@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.8 |
+| 版本 | 0.9 |
 | 状态 | Draft |
 | 日期 | 2026-10-07 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
@@ -38,6 +38,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | 2026-10-07 | 0.6 | 将 ISSUE-003 保留为待处理，首发数据集需先进一步完成功能细化 | TBD |
 | 2026-10-07 | 0.7 | 固定 IBM Plex 字体版本、来源提交、WOFF2 文件及 SHA-256 并关闭 ISSUE-004 | TBD |
 | 2026-10-07 | 0.8 | 确认“中性工作室”视觉设计系统、主题 Token、响应式规则和组件视觉基线并关闭 ISSUE-005 | TBD |
+| 2026-10-07 | 0.9 | 确认目标设备、Slow 4G 网络基线、性能预算和 IBM Plex Sans SC 延迟加载规则并关闭 ISSUE-006 | TBD |
 
 ## 2. 概述
 
@@ -195,6 +196,10 @@ flowchart LR
 > **DD-011 — MVP 固定打包四个 IBM Plex typeface 的静态 WOFF2。**
 >
 > 字体只从 IBM Plex 官方发布包导入；每个 typeface 仅包含 normal 样式的 400、500、600、700 四个字重，不打包 Italic、Variable、TTF 或 OTF。每个目录保存既定结构的 `metadata.json`、SIL OFL 1.1 许可证及独立的 `checksums.sha256`；构建必须同时核对完整来源提交、文件白名单和 SHA-256。
+
+> **DD-012 — 以 Slow 4G 中端移动设备模拟作为性能发布基线。**
+>
+> 生产构建在 360 × 800 CSS px、DPR 2、150ms RTT、1.6Mbps 下载、750Kbps 上传和 4 倍 CPU 降速条件下执行冷缓存测量。MVP 不引入真实用户监控 SDK；发布判断使用可重复的实验室测试，未来具备足够公开字段数据时再补充第 75 百分位评估。
 
 ### 3.4 目标目录结构
 
@@ -585,6 +590,7 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 | 组件测试 | 数据集选择、复制降级、字体错误、参数恢复、i18n 缺失键、键盘操作 | Testing Library |
 | 路由测试 | 六个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
 | 浏览器验收 | 320px、200% 缩放、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace | 自动化工具 TBD + 人工审查 |
+| 性能验收 | 五个代表性路由、Slow 4G、4 倍 CPU、冷/暖缓存、Core Web Vitals、TBT、资源体积和交互更新延迟 | 自动化工具由 ISSUE-007 确定 |
 | 发布冒烟 | `/chroma-type/` 资源、Hash 深链接、数据与字体文件、无阻断控制台异常 | 部署后检查，工具 TBD |
 
 色彩适配器至少包含以下固定回归：黑色与白色对比度为 `21:1`；HEX 与 RGB/HSL/OKLCH 转换满足显示精度；色域外颜色能够被识别并通过 `css` 方法映射到 sRGB；带 Alpha 输入被拒绝；构建分类使用未舍入数值。
@@ -931,18 +937,57 @@ flowchart TD
 
 ### 9.1 性能与容量策略
 
-- 调色板列表按 24 项分批渲染，避免一次创建全部卡片；
-- 调色板数据按当前来源加载，不预先合并所有来源；
-- 字体只加载当前选择所需资源；内置字体可按页面或实际使用范围拆分；
-- 颜色和排版参数变化应同步更新当前预览，不执行网络请求；
-- LCP、INP、CLS 的具体发布预算需在目标设备与网络基线确定后补充。
+#### 9.1.1 测试环境基线
+
+| 项目 | 基线 |
+| --- | --- |
+| 移动端视口 | 360 × 800 CSS px，DPR 2 |
+| 移动端网络 | 150ms RTT、1.6Mbps 下载、750Kbps 上传、无模拟丢包 |
+| 移动端 CPU | Lighthouse 模拟 4 倍降速，代表中端移动设备 |
+| 桌面端视口 | 1440 × 900 CSS px |
+| 浏览器 | 当前稳定版及前一主版本 |
+| 缓存 | 发布门禁使用冷缓存；另执行一次暖缓存回归 |
+| 测试对象 | 生产构建，由本地静态服务器或部署预览提供 |
+
+发布门禁覆盖产品入口、数据集选择、含首批 24 项的代表性调色板列表、调色板详情和默认字体预览。每个路由在相同环境连续执行五次，以中位数判定加载预算；测试报告必须记录浏览器版本、性能工具版本、主机 Lighthouse BenchmarkIndex 和每次原始结果，避免跨主机结果被误当成直接可比数据。
+
+#### 9.1.2 指标预算
+
+| 指标 | MVP 发布预算 | 适用范围 |
+| --- | ---: | --- |
+| LCP | ≤ 2.5s | 五个代表性路由的冷缓存加载 |
+| INP | ≤ 200ms | 定义的导航、加载更多、格式切换和参数调整交互 |
+| CLS | ≤ 0.1 | 路由从开始加载到交互稳定，包括字体状态变化 |
+| TBT | ≤ 200ms | 实验室加载阶段的响应性代理指标 |
+| 单个主线程长任务 | ≤ 50ms | 启动、数据解析、颜色计算和交互处理 |
+| 调色板格式切换或排版参数调整到画面更新 | ≤ 100ms | 4 倍 CPU 降速下的本地交互 |
+
+LCP、INP 和 CLS 使用 Core Web Vitals 的“良好”阈值。MVP 不接入真实用户性能采集；若未来使用公开聚合字段数据，应分别按移动端和桌面端的第 75 百分位判断，并在引入任何站内采集前重新评审隐私要求。
+
+#### 9.1.3 资源预算
+
+| 资源 | 冷缓存预算 | 说明 |
+| --- | ---: | --- |
+| 首屏可执行 JavaScript | gzip 后 ≤ 200 KiB | 包含当前入口所需运行时代码 |
+| 首屏 CSS | gzip 后 ≤ 50 KiB | 包含设计 Token 与当前入口样式 |
+| 关键资源合计 | gzip 后 ≤ 300 KiB | HTML、JavaScript、CSS 和必要图标；不含异步字体与业务 JSON |
+| 当前数据集首次响应 | gzip 后 ≤ 100 KiB | 仅加载当前来源；不得预取其他来源 |
+
+构建报告必须分别列出压缩后的 JavaScript、CSS、JSON 和字体资源大小。超过任一预算时构建或发布门禁失败；不得通过把同一关键资源改名为异步资源规避预算。调色板列表按 24 项分批渲染，不一次创建全部卡片；数据按当前来源加载，不预先合并或预取其他来源。
+
+#### 9.1.4 字体性能规则
+
+IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关键资源预算，但必须独立出现在构建报告中。应用界面的 IBM Plex Sans SC 使用 `font-display: optional`；慢速网络下允许持续使用已定义的系统回退字体，字体加载不得阻塞应用外壳、导航、数据浏览或控件显示，也不得造成应用外壳布局偏移。
+
+首页和调色板页面不得加载仅供字体预览使用的字族或字重。字体页面一次只请求当前显示所需的字体文件，不得预取全部 16 个字体文件；加载期间显示明确状态，并允许用户继续编辑文本和参数。只有 `FontFace` 加载成功后，预览区才可声明正在使用目标字体。在基线 Slow 4G 环境中，单个 IBM Plex Sans SC 字体的预览就绪预算为 25s。用户本地字体不产生网络传输，不计入资源预算，但仍必须遵守 20 MiB 文件上限和会话内单字体限制。
+
+颜色和排版参数变化只执行本地计算，不发起网络请求。字体、路由模块以及非当前来源的数据必须按需加载；暖缓存回归用于确认重复访问不会重新下载具有有效缓存标识的静态资源。
 
 ### 9.2 待确认事项
 
 | ID | 事项 | 影响 | 状态 |
 | --- | --- | --- | --- |
 | `ISSUE-003` | 进一步细化首发数据集功能，再确定开放数据集清单、固定版本、首发分配、编排规则和最终许可证审查结果 | 48 组内容、交互范围、归属和再分发 | 待处理 |
-| `ISSUE-006` | 定义目标设备/网络基线及 LCP、INP、CLS 预算 | 性能验收 | Open |
 | `ISSUE-007` | 选择浏览器端自动化和可访问性检查工具 | 跨浏览器、320px、200% 缩放和键盘回归 | Open |
 | `ISSUE-008` | 在首次安装时锁定 React Router、i18next、Vitest 与 Testing Library 的兼容版本 | 构建稳定性和维护策略 | Open |
 
@@ -954,6 +999,7 @@ flowchart TD
 | `ISSUE-002` | 精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`；应用使用 Vite 插件和 CSS-first 配置；P1 导出使用 Tailwind CSS v4 顶层 `@theme` 变量，不包含 `@import`、v3 JavaScript 配置或默认主题重置。 | 2026-10-07 |
 | `ISSUE-004` | 从 IBM Plex 官方发布包固定四个 typeface；各使用 normal 400/500/600/700 的静态 WOFF2，共 16 个文件；完整来源提交、文件大小和 SHA-256 见第 6.1.3 节，校验和使用独立 `checksums.sha256` 保存。 | 2026-10-07 |
 | `ISSUE-005` | 采用“中性工作室”设计系统；固定浅色/深色语义 Token、IBM Plex 界面字体、4px 间距序列、三档响应式布局和组件视觉基线；应用主题与调色板数据、字体观察模式保持隔离。 | 2026-10-07 |
+| `ISSUE-006` | 采用 360 × 800、Slow 4G 和 4 倍 CPU 降速作为移动性能基线；固定 LCP ≤ 2.5s、INP ≤ 200ms、CLS ≤ 0.1、TBT ≤ 200ms 及资源体积预算，并为 IBM Plex Sans SC 采用非阻塞延迟加载和独立 25s 预览就绪预算。 | 2026-10-07 |
 
 ### 9.4 已延期能力
 
@@ -983,6 +1029,8 @@ flowchart TD
 | [Color.js Gamut Mapping](https://colorjs.io/docs/gamut-mapping.html) | sRGB 与 CSS 色域映射方法 | 2026-10-07 检查 |
 | [Color.js Contrast](https://colorjs.io/docs/contrast) | WCAG 对比度计算 | 2026-10-07 检查 |
 | [Tailwind CSS：Using Vite](https://tailwindcss.com/docs/installation/using-vite) | Tailwind CSS v4 的 Vite 插件与样式入口配置 | 2026-10-07 检查 |
+| [Web Vitals](https://web.dev/articles/vitals) | LCP、INP、CLS 的“良好”阈值与第 75 百分位判定方法 | 2026-10-07 检查 |
+| [Lighthouse Network Throttling](https://github.com/GoogleChrome/lighthouse/blob/main/docs/throttling.md) | Slow 4G 网络参数、4 倍 CPU 降速和测试可比性限制 | 2026-10-07 检查 |
 | [Tailwind CSS：Theme variables](https://tailwindcss.com/docs/theme) | `@theme`、`--color-*` 变量与生成工具类 | 2026-10-07 检查 |
 | [Tailwind CSS package](https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/package.json) | 已确认的 `4.3.3` 版本依据 | 2026-10-07 检查 |
 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | 产品可访问性发布基线 | 2026-10-07 检查 |
