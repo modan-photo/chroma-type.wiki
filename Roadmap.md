@@ -47,8 +47,9 @@
 | [Typography Preview Module](Typography-Preview-Module) | 设计完成 | 字体模块详细设计 |
 | [Data Model](Data-Model) | 设计完成 | 数据对象、生命周期与校验 |
 | [Deployment](Deployment) | 设计完成 | GitHub Pages 与发布门禁 |
-| FAQ | 未开始 | 用户与维护者常见问题 |
-| Color Tools Module | 延后 | P1/P2 高级色彩工具设计 |
+| [Testing and Acceptance Strategy](Testing-Strategy) | 设计完成 | 测试层级、质量门禁与发布验收 |
+| [FAQ](FAQ) | 设计完成 | 用户与维护者常见问题 |
+| [Color Tools Module](Color-Tools-Module) | 规划完成、功能延后 | P1/P2 高级色彩工具设计 |
 
 ### 3.2 主仓库基线
 
@@ -449,8 +450,9 @@ v0.2 不增加跨数据集组合、调色板到字体传递、收藏或用户数
 | 5 | Data Model | 数据与生命周期 | 已完成初稿 |
 | 6 | Deployment | 发布和门禁 | 已完成初稿 |
 | 7 | Roadmap | 实施顺序和版本规划 | 本文 |
-| 8 | FAQ | 产品边界、隐私、许可和使用说明 | 下一步 |
-| 9 | Color Tools Module | P1/P2 高级色彩工具 | 启用相关范围前 |
+| 8 | FAQ | 产品边界、隐私、许可和使用说明 | 已完成初稿 |
+| 9 | Color Tools Module | P1/P2 高级色彩工具 | 已完成规划草案，功能延期 |
+| 10 | Testing and Acceptance Strategy | 测试层级、质量门禁与发布验收 | 已完成初稿 |
 
 ## 17. 风险与控制
 
@@ -491,4 +493,5 @@ v0.2 不增加跨数据集组合、调色板到字体传递、收藏或用户数
 | [Data Model](Data-Model) | 数据契约、生命周期和待确认项 |
 | [Deployment](Deployment) | CI/CD、Pages 发布和恢复问题 |
 | [Design System](Design-System) | 共享 UI、响应式与视觉验收 |
+| [Testing and Acceptance Strategy](Testing-Strategy) | 测试层级、质量门禁与发布判定 |
 
