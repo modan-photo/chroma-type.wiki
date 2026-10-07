@@ -37,7 +37,7 @@ ChromaType 的核心价值是：**在一个无需登录的轻量站点中，分�
 - 按来源隔离开放数据集与 ChromaType 自行策划的数据集；
 - 用户选择一个数据集后，仅查看该来源中的精选调色板，以四色方案为主；
 - 支持按色相、明度、饱和度、标签筛选；
-- 支持无限滚动或分页加载；
+- 全端统一使用无限滚动，并提供可访问的“加载更多”后备入口；
 - 每个调色板卡片显示色块、HEX 色值和复制按钮。
 
 ### 调色板详情
@@ -67,11 +67,9 @@ ChromaType 的核心价值是：**在一个无需登录的轻量站点中，分�
 - OKLCH 和谐色生成；
 - 色盲模拟与可访问性辅助提示。
 
-### 收藏、导出与本地保存
+### 复制与导出
 
-- 无需账户，使用 `localStorage` 保存收藏；
-- 收藏调色板和保留最近使用记录；
-- 支持导入 / 导出 JSON 配置；
+- 支持导出调色板 JSON；
 - 导出 CSS Variables；
 - 导出 Tailwind 配置片段；
 - 导出调色板图片或字体预览图。
@@ -86,7 +84,7 @@ ChromaType 的核心价值是：**在一个无需登录的轻量站点中，分�
 ## 功能设计原则
 
 1. **静态优先**：不依赖后端，所有核心功能在浏览器端完成。
-2. **本地优先**：收藏、配置、历史记录默认保存在本地。
+2. **本地处理**：预览在浏览器内完成，暂不提供收藏或用户数据持久化。
 3. **实时预览**：调色板与字体模块分别提供即时反馈，二者不共享业务状态。
 4. **零账号门槛**：打开即用，不强制登录。
 5. **可访问性**：对比度、键盘导航、语义结构是基础能力。
@@ -112,7 +110,7 @@ MVP 阶段暂不包含：
 | 构建 | Vite |
 | 路由 | React Router，GitHub Pages 下使用 HashRouter |
 | 样式 | Tailwind CSS + CSS Variables |
-| 状态 | Zustand + persist |
+| 状态 | 会话内状态管理（具体选型见技术架构） |
 | 色彩计算 | culori / colorjs.io |
 | 字体 | 构建时打包的开放字体 + 会话级本地字体预览 |
 | 测试 | Vitest + Testing Library |
@@ -145,12 +143,12 @@ npm run preview
 | [Information Architecture](Information-Architecture) | 页面结构、导航、内容组织 |
 | [Design System](Design-System) | 色彩、字体、间距、组件规范 |
 | [Technical Architecture](Technical-Architecture) | 技术选型、模块划分、构建部署 |
-| [Data Model](Data-Model) | 调色板、字体、收藏、配置数据结构 |
+| [Data Model](Data-Model) | 调色板、字体与会话数据结构 |
 | [Routes and Pages](Routes-and-Pages) | 路由表与页面职责 |
 | [Palette Module](Palette-Module) | 调色板浏览、详情、生成、复制 |
 | [Typography Preview Module](Typography-Preview-Module) | 字体选择、样式控制、实时预览 |
 | [Color Tools Module](Color-Tools-Module) | 转换、取色、渐变、对比度、和谐色 |
-| [State and Storage](State-and-Storage) | Zustand、localStorage、导入导出 |
+
 | [Deployment](Deployment) | GitHub Pages 构建与部署 |
 | [Roadmap](Roadmap) | 版本规划与里程碑 |
 | [FAQ](FAQ) | 常见问题与排错 |
@@ -163,7 +161,7 @@ npm run preview
 | 调色板详情 | 规划中 | [Palette Module](Palette-Module) |
 | 字体样式预览 | 规划中 | [Typography Preview Module](Typography-Preview-Module) |
 | 色彩工具 | 规划中 | [Color Tools Module](Color-Tools-Module) |
-| 收藏与本地保存 | 规划中 | [State and Storage](State-and-Storage) |
+
 | 导出功能 | 规划中 | [Feature Design](Feature-Design) |
 | GitHub Pages 部署 | 规划中 | [Deployment](Deployment) |
 
@@ -174,7 +172,7 @@ npm run preview
 - 调色板列表与详情；
 - 色值复制与格式切换；
 - 字体预览基础能力；
-- 本地收藏；
+
 - GitHub Pages 自动部署。
 
 ### v0.2
@@ -190,7 +188,6 @@ npm run preview
 - 图片取色；
 - OKLCH 调色板生成；
 - 字体预览预设增强；
-- PWA 与离线缓存。
 
 ### v1.0
 

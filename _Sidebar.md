@@ -15,7 +15,7 @@
 - [调色板模块](Palette-Module)
   - 数据集选择
   - 调色板浏览与详情
-  - 收藏、复制与导出
+  - 复制与导出
 - [字体预览模块](Typography-Preview-Module)
   - 内置开放字体
   - 会话级本地字体
@@ -28,7 +28,6 @@
 
 - [技术架构](Technical-Architecture)
 - [数据模型](Data-Model)
-- [状态与本地存储](State-and-Storage)
 - [构建与部署](Deployment)
 
 ## 规划与支持
