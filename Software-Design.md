@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 1.0 |
+| 版本 | 1.1 |
 | 状态 | Draft |
 | 日期 | 2026-10-07 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
@@ -40,6 +40,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | 2026-10-07 | 0.8 | 确认“中性工作室”视觉设计系统、主题 Token、响应式规则和组件视觉基线并关闭 ISSUE-005 | TBD |
 | 2026-10-07 | 0.9 | 确认目标设备、Slow 4G 网络基线、性能预算和 IBM Plex Sans SC 延迟加载规则并关闭 ISSUE-006 | TBD |
 | 2026-10-07 | 1.0 | 确认 Playwright、axe-core、Lighthouse CI 和人工无障碍检查组成的浏览器验收方案并关闭 ISSUE-007 | TBD |
+| 2026-10-07 | 1.1 | 固定应用、测试及工具链兼容版本和 npm 锁定策略并关闭 ISSUE-008 | TBD |
 
 ## 2. 概述
 
@@ -150,15 +151,44 @@ flowchart LR
 | UI 框架 | React `19.2.8`、React DOM `19.2.8` 已安装 | 保持 React 函数组件与 TypeScript |
 | 语言 | TypeScript `~6.0.2` 已安装 | 业务模型、组件契约和构建脚本使用严格类型 |
 | 构建 | Vite `8.3.0` 已安装 | 应用构建前先执行调色板和 i18n 校验 |
-| 路由 | 未安装 | 使用 React Router `HashRouter`；具体依赖版本随实现锁定 |
+| 路由 | 未安装 | 使用 `react-router-dom@7.18.4` 的 `HashRouter` |
 | 样式 | 当前为模板 CSS | 精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`，采用 Tailwind CSS v4 CSS-first 配置与 CSS Variables |
 | 状态 | 仅模板组件本地状态 | React 组件/Context 会话状态与 URL 查询参数；MVP 不引入持久状态层 |
 | 色彩计算 | 未安装 | 精确锁定 `colorjs.io@0.7.1`，使用 `colorjs.io/fn` 并通过自有适配器调用 |
-| 国际化 | 未安装 | `i18next` + `react-i18next`，资源随构建打包 |
+| 国际化 | 未安装 | `i18next@26.4.2` + `react-i18next@17.0.16`，资源随构建打包 |
 | 测试 | 未安装 | Vitest + Testing Library；Playwright Test 执行浏览器回归，axe-core 执行自动无障碍扫描，Lighthouse CI 执行性能门禁 |
 | 部署 | 未配置 | GitHub Actions 构建并发布 `dist` 到 GitHub Pages |
 
-已确认的 Tailwind CSS 与 Color.js 使用精确版本；其他依赖版本在首次安装时确认并以提交的 `package-lock.json` 为准。业务代码不得直接依赖色彩库的具体返回结构，应通过色彩适配器隔离后续替换成本。
+目标依赖全部使用第 3.2.1 节的精确版本并提交 `package-lock.json`。业务代码不得直接依赖色彩库的具体返回结构，应通过色彩适配器隔离后续替换成本。
+
+#### 3.2.1 运行环境与依赖兼容基线
+
+运行环境固定为 Node.js `24.12.0` 和 npm `11.6.2`。`package.json` 必须声明 `engines.node` 为 `24.12.x`、`packageManager` 为 `npm@11.6.2`；开发和 CI 不得使用忽略 engine 错误的参数绕过基线。
+
+| 分类 | 包 | 固定版本 | 兼容性依据 |
+| --- | --- | ---: | --- |
+| 应用基础 | `react` | `19.2.8` | 当前仓库版本 |
+| 应用基础 | `react-dom` | `19.2.8` | 与 React 同版本 |
+| 编译 | `typescript` | `6.0.2` | 当前仓库版本 |
+| 构建 | `vite` | `8.3.0` | 当前仓库版本 |
+| 构建 | `@vitejs/plugin-react` | `6.1.1` | 当前仓库版本 |
+| 路由 | `react-router-dom` | `7.18.4` | React ≥18、Node ≥20 |
+| 国际化 | `i18next` | `26.4.2` | TypeScript 5、6、7 |
+| 国际化 | `react-i18next` | `17.0.16` | React ≥16.8、i18next ≥26.2 |
+| 样式 | `tailwindcss` | `4.3.3` | DD-010 |
+| 样式 | `@tailwindcss/vite` | `4.3.3` | DD-010 |
+| 色彩 | `colorjs.io` | `0.7.1` | DD-009 |
+| 单元测试 | `vitest` | `5.0.3` | Vite 6.4/7/8、Node 22.12/24/26+ |
+| DOM 测试环境 | `jsdom` | `29.1.1` | Node 20.19、22.13 或 24+ |
+| 组件测试 | `@testing-library/dom` | `10.4.2` | `@testing-library/react` 与 jest-dom 的共同 peer 范围 |
+| 组件测试 | `@testing-library/react` | `16.3.3` | React 18/19 |
+| 组件测试 | `@testing-library/jest-dom` | `7.0.1` | Vitest ≥0.32、Testing Library DOM 10.x |
+| 组件测试 | `@testing-library/user-event` | `14.6.7` | Testing Library DOM ≥7.21.4 |
+| 浏览器测试 | `@playwright/test` | `1.63.0` | Node ≥20；浏览器二进制随包固定 |
+| 无障碍测试 | `@axe-core/playwright` | `4.13.0` | axe-core 4.13 系列、Playwright Core ≥1 |
+| 性能测试 | `@lhci/cli` | `0.15.1` | 内置 Lighthouse `12.6.1` |
+
+`jsdom` 不使用当时最新的 `30.1.2`：该版本在 Node 24 分支要求 Node ≥24.15.0，与本项目固定的 Node 24.12.0 不兼容。MVP 不引入 `i18next-browser-languagedetector`、远程翻译后端、全局状态管理库或独立 Playwright 浏览器版本依赖。
 
 ### 3.3 设计决策
 
@@ -205,6 +235,10 @@ flowchart LR
 > **DD-013 — 浏览器验收采用 Playwright、axe-core 与 Lighthouse CI 分层执行。**
 >
 > Playwright Test 负责跨浏览器功能、键盘与响应式回归，`@axe-core/playwright` 负责可自动检测的 WCAG 2.2 A/AA 规则，Lighthouse CI 负责第 9.1 节的加载指标和资源预算。自动扫描不能替代真实缩放、键盘、屏幕阅读器和人工判断，因此候选版本保留人工发布检查。
+
+> **DD-014 — 直接依赖使用精确版本并以 npm lockfile 复现。**
+>
+> `package.json` 中的直接依赖不得使用 `^`、`~`、`latest` 或其他浮动范围；安装使用 `--save-exact`，提交 npm 生成的 `package-lock.json`，CI 只执行 `npm ci`。依赖升级必须单独提交，并重新执行构建、单元/组件测试、Playwright、axe 和 Lighthouse CI。Playwright 浏览器版本由 `@playwright/test` 固定，不以 CI 主机的系统浏览器替代。
 
 ### 3.4 目标目录结构
 
@@ -1028,7 +1062,6 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | ID | 事项 | 影响 | 状态 |
 | --- | --- | --- | --- |
 | `ISSUE-003` | 进一步细化首发数据集功能，再确定开放数据集清单、固定版本、首发分配、编排规则和最终许可证审查结果 | 48 组内容、交互范围、归属和再分发 | 待处理 |
-| `ISSUE-008` | 在首次安装时锁定 React Router、i18next、Vitest、Testing Library、Playwright Test、axe-core 与 Lighthouse CI 的兼容版本 | 构建稳定性和维护策略 | Open |
 
 ### 9.3 已确认事项
 
@@ -1040,6 +1073,7 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | `ISSUE-005` | 采用“中性工作室”设计系统；固定浅色/深色语义 Token、IBM Plex 界面字体、4px 间距序列、三档响应式布局和组件视觉基线；应用主题与调色板数据、字体观察模式保持隔离。 | 2026-10-07 |
 | `ISSUE-006` | 采用 360 × 800、Slow 4G 和 4 倍 CPU 降速作为移动性能基线；固定 LCP ≤ 2.5s、INP ≤ 200ms、CLS ≤ 0.1、TBT ≤ 200ms 及资源体积预算，并为 IBM Plex Sans SC 采用非阻塞延迟加载和独立 25s 预览就绪预算。 | 2026-10-07 |
 | `ISSUE-007` | 使用 Playwright Test 执行 Chromium、Firefox、WebKit、移动端和 320px 浏览器回归，使用 `@axe-core/playwright` 检查 WCAG 2.2 A/AA 可检测规则，使用 Lighthouse CI 执行性能门禁，并保留真实 200% 缩放、键盘和 NVDA 人工发布检查。 | 2026-10-07 |
+| `ISSUE-008` | 固定 Node.js 24.12.0、npm 11.6.2 及第 3.2.1 节的应用和测试依赖版本；直接依赖不使用浮动范围，提交 `package-lock.json` 并在 CI 中使用 `npm ci`。 | 2026-10-07 |
 
 ### 9.4 已延期能力
 
@@ -1076,6 +1110,7 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | [Playwright Trace Viewer](https://playwright.dev/docs/trace-viewer) | CI 失败 trace 的记录与本地诊断 | 2026-10-07 检查 |
 | [axe-core API](https://github.com/dequelabs/axe-core/blob/develop/doc/API.md) | WCAG 2.0、2.1、2.2 A/AA 标签定义 | 2026-10-07 检查 |
 | [Lighthouse CI Configuration](https://googlechrome.github.io/lighthouse-ci/docs/configuration.html) | 多次采样、指标断言与资源预算配置 | 2026-10-07 检查 |
+| [npm Registry](https://registry.npmjs.org/) | 第 3.2.1 节固定包版本、peer dependency 与 Node engine 元数据 | 2026-10-07 检查 |
 | [Tailwind CSS：Theme variables](https://tailwindcss.com/docs/theme) | `@theme`、`--color-*` 变量与生成工具类 | 2026-10-07 检查 |
 | [Tailwind CSS package](https://github.com/tailwindlabs/tailwindcss/blob/main/packages/tailwindcss/package.json) | 已确认的 `4.3.3` 版本依据 | 2026-10-07 检查 |
 | [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | 产品可访问性发布基线 | 2026-10-07 检查 |
