@@ -26,7 +26,7 @@
 
 ## 技术设计
 
-- [技术架构](Technical-Architecture)
+- [软件设计（SDD）](Software-Design)
 - [数据模型](Data-Model)
 - [构建与部署](Deployment)
 

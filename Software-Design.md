@@ -1,0 +1,843 @@
+# Software Design Document — ChromaType
+
+| 字段 | 内容 |
+| --- | --- |
+| 版本 | 0.3 |
+| 状态 | Draft |
+| 日期 | 2026-10-07 |
+| 关联需求 | [Product Requirements](Product-Requirements) |
+| 关联功能设计 | [Feature Design](Feature-Design) |
+| 目标版本 | v0.1 MVP，兼顾后续扩展 |
+
+## 1. 项目说明
+
+### 1.1 项目
+
+**项目名称：** ChromaType  
+**软件形态：** 纯前端静态 Web 应用  
+**主仓库：** `modan-photo/chroma-type`  
+**生产部署：** GitHub Pages  
+
+### 1.2 说明
+
+ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔离的工具：按来源浏览和导出只读调色板，以及预览内置开放字体或当前会话中的本地字体。应用无需账号和业务后端，核心处理在浏览器内完成。
+
+本文在产品需求和功能设计基础上，定义 MVP 的软件架构、模块边界、数据结构、构建流程、页面导航、浏览器接口、测试边界和部署流程。本文不改变需求范围；未确认的技术细节集中记录在第 9 章。
+
+当前主仓库是 React、TypeScript 与 Vite 初始脚手架，尚未实现本文描述的业务模块。文中“目标设计”表示待实现架构，不表示当前代码已经具备该能力。
+
+### 1.3 修订历史
+
+| 日期 | 版本 | 说明 | 作者 |
+| --- | --- | --- | --- |
+| 2026-10-07 | 0.1 | 根据 PRD、Feature Design、Wiki 首页和主仓库现状建立初稿 | TBD |
+| 2026-10-07 | 0.2 | 明确随应用打包的 typeface 元数据 JSON 结构 | TBD |
+| 2026-10-07 | 0.3 | 注明 typeface 元数据字段设计来源于 Google Fonts 元数据模型 | TBD |
+
+## 2. 概述
+
+### 2.1 目的
+
+本文面向前端开发、测试、可访问性审查、产品评审和项目维护人员，用于：
+
+- 将需求映射到可实现的软件域、组件和数据流；
+- 固化已确认的构建时与运行时边界；
+- 约束调色板与字体预览之间的隔离关系；
+- 为自动化测试、GitHub Actions 和 GitHub Pages 发布提供实现依据；
+- 公开仍需确认的技术决策，避免实现阶段隐式选择。
+
+### 2.2 范围
+
+本文覆盖 MVP：
+
+- 六个 HashRouter 页面及其导航关系；
+- 按来源隔离的调色板源数据、构建校验和运行时读取；
+- 调色板浏览、详情、色值格式化、复制、对比度与 CSS Variables 导出；
+- 内置 IBM Plex 字体和当前会话本地字体预览；
+- H1～H6、Body、Caption 排版层级及浅色/深色观察模式；
+- 完整简体中文 i18n 资源与缺失键诊断；
+- 响应式、键盘操作和 WCAG 2.2 Level AA 发布约束；
+- 静态构建、测试和 GitHub Pages 部署。
+
+本文保留 P1 设计扩展点，但不把搜索筛选、JSON/Tailwind/图片导出、英文界面或高级色彩工具纳入 MVP 验收。本文不设计账号、后端 API、数据库、云同步、收藏、分析埋点或用户数据持久化。
+
+### 2.3 需求
+
+架构设计由以下约束驱动：
+
+- 应用必须是可由 GitHub Pages 托管的静态单页应用；
+- 所有颜色只能来自项目构建产物，运行时不得创建或编辑；
+- 不同数据来源必须从源文件到导出结果保持隔离；
+- 调色板和字体预览不得共享业务状态；
+- 本地字体只能存在于当前浏览器会话；
+- 核心能力不得依赖服务端或运行时第三方服务；
+- 用户数据不得写入 localStorage、IndexedDB 或应用管理的持久缓存；
+- 全部 MVP 界面文案必须通过 `zh-CN` 翻译资源提供；
+- 产品自身以 WCAG 2.2 Level AA 为发布基线。
+
+#### 2.3.1 估算
+
+未提供。本文不推测工时；实现估算应在依赖版本、数据源清单、视觉稿和测试范围确认后另行制定。
+
+#### 2.3.2 需求追踪矩阵
+
+| 需求编号 | SDD 设计元素 | 覆盖说明 |
+| --- | --- | --- |
+| `PR-PAL-001` | 5.2.2 调色板域；6.1 静态数据；7.3.1 浏览数据集 | 数据集隔离、列表和无限滚动 |
+| `PR-PAL-002` | 5.2.2.3 复制与导出组件；8.2 Clipboard 接口 | 单色与整组复制及降级 |
+| `PR-PAL-003` | 5.2.2 调色板域；7.2 导航流 | 详情路由、来源归属和返回路径 |
+| `PR-PAL-004` | 5.2.2.2 色彩计算组件；6.4 数据转换 | HEX、RGB、HSL、OKLCH 格式化 |
+| `PR-PAL-005` | 5.2.2.1 调色板仓储与查询；6.2 临时数据 | P1 搜索、筛选、排序和 URL 状态 |
+| `PR-TYP-001` | 5.2.3.2 排版预览状态组件；7.3.3 字体预览 | 会话文本和三个预设 |
+| `PR-TYP-002` | 5.2.3.1 字体目录与会话字体组件；8.3 文件与字体接口 | 内置字体、20 MiB 本地字体和回退 |
+| `PR-TYP-003` | 5.2.3.2 排版预览状态组件；4.6 排版层级 | 参数范围、步长和恢复默认值 |
+| `PR-TYP-004` | 5.2.3.2 排版预览状态组件；7.3.3 字体预览 | 八个语义层级 |
+| `PR-TYP-006` | 5.2.3.2 排版预览状态组件 | 固定浅色/深色观察模式 |
+| `PR-A11Y-001` | 5.2.2.2 色彩计算组件；4.5 对比度结果 | 六组颜色对及 AA/AAA 判定 |
+| `PR-A11Y-002` | 5.2.2.2 色彩计算组件 | P1 更高对比度提示，不修改颜色 |
+| `PR-A11Y-003` | 3.6 横切设计；7.1 UI 总览；测试设计 | 语义 HTML、焦点、状态播报和 200% 缩放 |
+| `PR-EXP-001` | 5.2.2.3 复制与导出组件；6.4.4 CSS 生成 | 按原始顺序生成 CSS Variables |
+| `PR-EXP-002` | 5.2.2.3 复制与导出组件；6.3 导出数据 | P1 JSON 和 Tailwind 片段 |
+| `PR-EXP-003` | 5.2.2.3 复制与导出组件；6.3 导出数据 | P1 调色板和字体预览图片 |
+| `PR-CLR-001`、`PR-CLR-002`、`PR-CLR-003`、`PR-CLR-004`、`PR-CLR-005` | 9. Outstanding Issues | 已延期，不属于 MVP 实现范围 |
+| `PR-I18N-001` | 5.2.1.2 国际化组件；6.1.3 翻译资源 | 内置中文资源、回退和构建校验 |
+| `PR-I18N-002` | 5.2.1.2 国际化组件；9. Outstanding Issues | P1 英文资源和语言切换扩展点 |
+
+## 3. 系统架构
+
+### 3.1 架构风格
+
+目标系统采用静态单页应用架构。构建过程负责校验和编译调色板数据、打包字体与翻译资源；浏览器只读取静态产物并执行交互、计算、复制和导出。系统不存在业务服务器、数据库或运行时鉴权边界。
+
+```mermaid
+flowchart LR
+    subgraph Build[构建与发布边界]
+        Sources[固定版本调色板源数据] --> Compiler[校验与编译]
+        Schemas[JSON Schema 与业务规则] --> Compiler
+        Fonts[开放字体与许可证] --> Bundle[Vite 构建]
+        I18n[zh-CN 翻译资源] --> Bundle
+        Compiler --> Generated[按来源隔离的运行时 JSON]
+        Generated --> Bundle
+        Bundle --> Dist[静态 dist 产物]
+        Dist --> Pages[GitHub Pages]
+    end
+
+    subgraph Browser[浏览器运行时边界]
+        Shell[应用壳与 HashRouter]
+        Palette[调色板域]
+        Typography[字体预览域]
+        BrowserAPI[Clipboard / File / FontFace / Canvas]
+        Shell --> Palette
+        Shell --> Typography
+        Palette --> BrowserAPI
+        Typography --> BrowserAPI
+    end
+
+    Pages --> Shell
+```
+
+### 3.2 当前仓库事实与目标技术栈
+
+| 层级 | 当前仓库事实 | 目标设计 |
+| --- | --- | --- |
+| UI 框架 | React `19.2.8`、React DOM `19.2.8` 已安装 | 保持 React 函数组件与 TypeScript |
+| 语言 | TypeScript `~6.0.2` 已安装 | 业务模型、组件契约和构建脚本使用严格类型 |
+| 构建 | Vite `8.3.0` 已安装 | 应用构建前先执行调色板和 i18n 校验 |
+| 路由 | 未安装 | 使用 React Router `HashRouter`；具体依赖版本随实现锁定 |
+| 样式 | 当前为模板 CSS | 采用 Tailwind CSS 与 CSS Variables；具体版本待确认 |
+| 状态 | 仅模板组件本地状态 | React 组件/Context 会话状态与 URL 查询参数；MVP 不引入持久状态层 |
+| 色彩计算 | 未安装 | 在 `culori` 与 `colorjs.io` 中确认一个实现库，业务层通过自有适配接口调用 |
+| 国际化 | 未安装 | `i18next` + `react-i18next`，资源随构建打包 |
+| 测试 | 未安装 | Vitest + Testing Library；浏览器端自动化工具 TBD |
+| 部署 | 未配置 | GitHub Actions 构建并发布 `dist` 到 GitHub Pages |
+
+依赖版本以首次安装后提交的 `package-lock.json` 为准。业务代码不得直接依赖色彩库的具体返回结构，应通过色彩适配器隔离后续替换成本。
+
+### 3.3 设计决策
+
+> **DD-001 — 静态优先，无业务后端。**  
+> 核心功能在构建时或浏览器内完成，满足无需账号、低运维和 GitHub Pages 部署约束。其结果是运行时不能依赖服务器保存用户数据或修复无效源数据。
+
+> **DD-002 — 使用 HashRouter。**  
+> 路由状态存放在 URL hash 中，避免 GitHub Pages 对深层路径的服务器回退要求。Vite `base` 按仓库子路径配置为 `/chroma-type/`；若未来启用自定义域名，需同步复核该值。
+
+> **DD-003 — 调色板只由构建过程生成。**  
+> 源数据通过 Schema 和业务规则校验后生成只读 JSON。错误阻止构建，警告写入报告；运行时不提供颜色编辑或跨来源重组。
+
+> **DD-004 — 调色板域与字体域隔离。**  
+> 两个域只共享应用壳、无障碍基础组件和通用工具，不共享颜色、字体或排版业务状态，也不提供联合导出。
+
+> **DD-005 — MVP 不持久化用户状态。**  
+> 页面状态保存在内存或明确允许的 URL 查询参数中；不使用 localStorage、IndexedDB、Cookie 或应用管理的持久缓存保存用户内容。
+
+> **DD-006 — MVP 只打包简体中文。**  
+> `zh-CN` 同时是默认和回退语言，按 `common`、`palettes`、`typography`、`about` 命名空间拆分；不启用语言检测、远程资源加载或 `saveMissing`。
+
+> **DD-007 — 状态采用局部所有权。**  
+> 页面或功能组件拥有自身会话状态；需要刷新或分享恢复的调色板查询条件写入 URL。MVP 不引入跨域全局业务 Store。
+
+> **DD-008 — 打包字体按 typeface 保存结构化元数据。**  
+> 每个随应用发布的 typeface 使用一个 JSON 文档记录字族、设计者、许可证、分类、加入日期、字体文件、字符子集和固定来源提交。字段设计来源于 Google Fonts 字体目录使用的 `METADATA.pb` 元数据模型；ChromaType 将其中采用的 Protocol Buffer 表达转换为标准 JSON，`fonts` 与 `subsets` 分别使用 JSON 数组，不增加未经确认的字段。
+
+### 3.4 目标目录结构
+
+```text
+chroma-type/
+├─ .github/workflows/
+│  └─ deploy.yml
+├─ data/palettes/<datasetId>/
+│  ├─ manifest.json
+│  ├─ palettes.json
+│  └─ LICENSE*
+├─ schemas/
+├─ scripts/
+│  ├─ palettes/
+│  └─ i18n/
+├─ public/
+│  ├─ fonts/<typeface>/
+│  │  ├─ metadata.json
+│  │  └─ <font files>
+│  └─ generated/palettes/
+├─ src/
+│  ├─ app/
+│  │  ├─ App.tsx
+│  │  └─ routes.tsx
+│  ├─ features/
+│  │  ├─ palettes/
+│  │  └─ typography/
+│  ├─ shared/
+│  │  ├─ accessibility/
+│  │  ├─ color/
+│  │  ├─ export/
+│  │  └─ ui/
+│  ├─ i18n/
+│  │  ├─ index.ts
+│  │  └─ locales/zh-CN/
+│  │     ├─ common.json
+│  │     ├─ palettes.json
+│  │     ├─ typography.json
+│  │     └─ about.json
+│  └─ main.tsx
+└─ vite.config.ts
+```
+
+目录表达模块边界，不要求每个目录在首次提交中一次性创建。P1/P2 功能不得提前成为 MVP 可点击入口。
+
+### 3.5 状态与控制流
+
+| 状态 | 所有者 | 生命周期 | 可进入 URL | 持久化 |
+| --- | --- | --- | --- | --- |
+| 当前路由 | Router | 当前标签页 | 是，hash 路由 | 浏览器历史记录 |
+| 活动数据集 | 调色板路由 | 当前调色板流程 | 是，路径参数 | 否 |
+| 活动调色板 | 调色板详情路由 | 当前详情 | 是，路径参数 | 否 |
+| 搜索/筛选/排序 | 调色板列表 | 当前列表 | P1：是，查询参数 | 否 |
+| 已加载批次和滚动位置 | 调色板列表 | 返回列表前 | 否 | 否 |
+| 显示色值格式 | 调色板详情 | 当前详情 | 否 | 否 |
+| 预览文本与层级参数 | 字体预览 | 当前页面会话 | 否 | 否 |
+| 会话字体 | 字体预览 | 当前浏览器文档 | 否 | 否 |
+| 观察模式 | 字体预览 | 当前页面会话 | 否 | 否 |
+
+### 3.6 横切设计
+
+**可访问性：** 原生语义元素优先；自定义交互必须提供键盘等价操作、可见焦点和可感知状态。复制、加载、错误和无限滚动状态通过适当的 live region 通知辅助技术，但避免重复播报。
+
+**错误边界：** 路由级异常与数据加载异常不得导致整个应用空白。构建时数据错误应在发布前阻断；运行时无效 URL、静态资源加载失败和浏览器能力拒绝应显示局部恢复路径。
+
+**隐私：** 不接入分析 SDK，不生成用户或设备标识，不上传预览文本、字体文件或后续图片文件。第三方数据和字体的许可证、来源与归属信息随产物展示。
+
+**可测试性：** 颜色转换、格式化、对比度、筛选分类、导出序列化和 Schema 校验实现为无 UI 依赖的纯函数；浏览器 API 通过小型适配器封装，以便测试失败与降级路径。
+
+## 4. 数据字典
+
+### 4.1 `DatasetManifest`
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `schemaVersion` | string | 数据结构版本；必填 |
+| `id` | string | 数据集稳定唯一标识；用于目录、路由和导出 |
+| `name` | string | 展示名称 |
+| `provider` | string | 来源方 |
+| `sourceVersion` | string | 固定的上游版本或快照标识 |
+| `sourceUrl` | string | 原始来源链接 |
+| `license` | string | 许可证名称或标识 |
+| `attribution` | string | 产品内展示的归属说明 |
+| `paletteIndex` | string[] | 本数据集中调色板 ID 的有序索引 |
+
+### 4.2 `PaletteSourceRecord`
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `id` | string | 在所属数据集中唯一且稳定 |
+| `name` | string | 调色板展示名称 |
+| `colors` | string[4] | 恰好四个源颜色；必须为有效不透明颜色 |
+| `tags` | string[]，可选 | 来源标签；保留展示原文 |
+
+### 4.3 `GeneratedPalette`
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `schemaVersion` | string | 运行时产物版本 |
+| `datasetId` | string | 必须引用所属数据集 |
+| `id` | string | 与 `paletteIndex` 一致 |
+| `name` | string | 展示名称 |
+| `colors` | string[4] | 大写六位 HEX，保持源顺序 |
+| `tags` | string[] | 归一化去重后的来源标签 |
+| `searchText` | string | 构建时生成的检索文本；P1 使用 |
+| `hueClasses` | string[] | 构建时生成的色相分类；P1 使用 |
+| `lightnessClass` | string | `dark`、`balanced` 或 `bright` |
+| `saturationClass` | string | `soft`、`balanced` 或 `vivid` |
+| `meanLightness` | number | 未舍入的平均 OKLCH L，用于稳定排序 |
+| `meanChroma` | number | 未舍入的平均 OKLCH C，用于稳定排序 |
+
+### 4.4 `PaletteExportV1`
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `schemaVersion` | `"1"` | P1 JSON 导出格式版本 |
+| `datasetId` | string | 来源数据集标识 |
+| `sourceVersion` | string | 来源版本 |
+| `paletteId` | string | 调色板标识 |
+| `name` | string | 调色板名称 |
+| `colors` | string[4] | 按原始顺序排列的大写 HEX |
+| `license` | string | 来源许可证 |
+| `attribution` | string | 归属说明 |
+
+### 4.5 `ContrastResult`
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `foreground` | string | 颜色对中的前景色 HEX |
+| `background` | string | 颜色对中的背景色 HEX |
+| `ratio` | number | 使用完整精度计算的对比度 |
+| `normalAA` | boolean | `ratio >= 4.5` |
+| `normalAAA` | boolean | `ratio >= 7` |
+| `largeAA` | boolean | `ratio >= 3` |
+| `largeAAA` | boolean | `ratio >= 4.5` |
+
+四色调色板共有六个无序颜色对。界面可以分别解释前景与背景，但不得把单个颜色对结果扩展为整个调色板的合规声明。
+
+### 4.6 `TypographyLevelState`
+
+| 字段 | 类型 | 有效值 |
+| --- | --- | --- |
+| `level` | string | `h1`～`h6`、`body`、`caption` |
+| `fontSizePx` | number | 10～160，步长 1 |
+| `fontWeight` | number | 400、500、600、700 |
+| `lineHeight` | number | 1.00～2.00，步长 0.05 |
+| `letterSpacingEm` | number | -0.10～0.20，步长 0.01 |
+
+默认值沿用 Feature Design 中确认的八层级参数。控件输入在进入状态前钳制到有效范围，不以格式化字符串参与后续计算。
+
+### 4.7 `SessionFont`
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `familyName` | string | 会话内生成的非持久名称，不显示本地路径 |
+| `fileName` | string | 仅用于当前界面提示 |
+| `format` | string | `woff2`、`woff`、`ttf` 或 `otf` |
+| `sizeBytes` | number | 不得超过 20 MiB |
+| `fontFace` | FontFace | 当前文档内已加载字体对象 |
+| `status` | string | `loading`、`ready` 或 `error` |
+
+字体二进制、对象引用和预览状态不得进入持久存储、日志或分析事件。
+
+### 4.8 `TypefaceMetadata`
+
+每个随应用打包的 typeface 使用一个 JSON 对象保存元数据。字段结构设计来源于 [Google Fonts 字体元数据说明](https://github.com/googlefonts/googlefonts.github.io/blob/main/gf-guide/metadata.md)及其字体目录中的 `METADATA.pb`。Google Fonts 使用 Protocol Buffer 文本格式保存字体家族元数据；ChromaType 采用其中与当前项目相关的字段，并转换为标准 JSON：重复的 `fonts { ... }` 映射为对象数组，重复的 `subsets: "..."` 映射为字符串数组。
+
+该来源仅用于元数据结构设计。ChromaType 不在运行时连接 Google Fonts、调用 Google Fonts API 或加载其远程字体资源，也不会自动跟随上游字段变化；项目自身的 JSON 结构和构建校验是实现基线。
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `name` | string | typeface 名称；必填 |
+| `designer` | string | 设计者或设计团队名称；必填 |
+| `license` | string | 许可证代码，例如 `APACHE2`；保留项目登记值，不自动改写 |
+| `category` | string | 大写字体分类代码，例如 `DISPLAY` |
+| `date_added` | string | 加入项目的日期，格式为 `YYYY-MM-DD` |
+| `fonts` | `TypefaceFont[]` | 该 typeface 随应用打包的一个或多个字体文件；不得为空 |
+| `subsets` | string[] | 字符子集，例如 `latin`、`menu` |
+| `source` | `TypefaceSource` | 固定来源仓库和提交 |
+
+`TypefaceFont`：
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `name` | string | 字体家族名称 |
+| `style` | string | 字体样式，例如 `normal` |
+| `weight` | number | 数字字重，例如 `400` |
+| `filename` | string | 打包字体文件的精确文件名，必须能解析到实际文件 |
+| `post_script_name` | string | PostScript 名称 |
+| `full_name` | string | 字体完整名称 |
+| `copyright` | string | 字体版权原文 |
+
+`TypefaceSource`：
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `repository_url` | string | 字体来源仓库 URL |
+| `commit` | string | 构建所依据的固定提交哈希 |
+
+合法 JSON 示例：
+
+```json
+{
+  "name": "Chewy",
+  "designer": "Sideshow",
+  "license": "APACHE2",
+  "category": "DISPLAY",
+  "date_added": "2011-01-06",
+  "fonts": [
+    {
+      "name": "Chewy",
+      "style": "normal",
+      "weight": 400,
+      "filename": "Chewy-Regular.ttf",
+      "post_script_name": "Chewy-Regular",
+      "full_name": "Chewy Regular",
+      "copyright": "Copyright (c) 2010 by Font Diner, Inc DBA Sideshow. All rights reserved."
+    }
+  ],
+  "subsets": ["latin", "menu"],
+  "source": {
+    "repository_url": "https://github.com/librefonts/chewy",
+    "commit": "7fae11600a5c13c94a0780ec22ae5309264c43d0"
+  }
+}
+```
+
+该示例只定义数据结构，不表示 Chewy 属于 MVP 内置字体清单。MVP 仍使用已确认的 IBM Plex 字族；其 JSON 必须使用相同字段结构并记录实际文件、许可证与来源提交。
+
+### 4.9 `I18nResourceSet`
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `locale` | string | MVP 固定为 `zh-CN` |
+| `namespace` | string | `common`、`palettes`、`typography`、`about` |
+| `messages` | object | 语义化层级键到界面文案的映射 |
+
+## 5. 软件域设计
+
+### 5.1 软件应用域图
+
+```mermaid
+flowchart TB
+    Shell[应用壳域] --> Palette[调色板域]
+    Shell --> Typography[字体预览域]
+    Shell --> I18n[国际化组件]
+    Palette --> Color[共享色彩适配器]
+    Palette --> Export[共享复制与导出适配器]
+    Typography --> FontAPI[浏览器字体适配器]
+    Build[构建数据域] --> RuntimeData[只读调色板产物]
+    RuntimeData --> Palette
+    Delivery[质量与交付域] --> Build
+    Delivery --> Shell
+```
+
+### 5.2 软件应用域
+
+#### 5.2.1 应用壳域
+
+**职责：** 启动应用、装配路由和国际化、提供全局导航、错误边界、主题基础变量和通用可访问状态。  
+**需求：** `PR-A11Y-003`、`PR-I18N-001`。  
+**边界：** 不保存调色板或字体业务状态。
+
+##### 5.2.1.1 路由组件
+
+**输入：** URL hash、路径参数、查询参数。  
+**输出：** 六个页面之一，或未找到状态。  
+**依赖：** React Router `HashRouter`。  
+**失败行为：** 无效 `datasetId` 或 `paletteId` 显示本地化未找到状态及返回入口，不引发应用级崩溃。
+
+##### 5.2.1.2 国际化组件
+
+**输入：** 构建时导入的四个 `zh-CN` 命名空间。  
+**输出：** React 组件使用的 `t` 函数和当前语言配置。  
+**配置：** `lng` 与 `fallbackLng` 均为 `zh-CN`；`saveMissing` 为 `false`；不注册浏览器语言检测器和远程 backend。  
+**失败行为：** 开发环境输出缺失键警告并显示键名；构建校验发现缺失键时失败。
+
+#### 5.2.2 调色板域
+
+**职责：** 读取按来源隔离的只读数据，完成数据集选择、调色板浏览、详情、色值格式化、对比度、复制和导出。  
+**需求：** `PR-PAL-001`～`PR-PAL-005`、`PR-A11Y-001`、`PR-A11Y-002`、`PR-EXP-001`～`PR-EXP-003`。  
+**边界：** 不读取字体预览状态，不修改运行时数据，不跨数据集合并结果。
+
+##### 5.2.2.1 调色板仓储与查询组件
+
+**目的：** 从 `public/generated/palettes/` 读取索引和当前数据集产物，并向 UI 提供稳定查询接口。  
+**输入：** `datasetId`、可选搜索/筛选/排序条件、批次序号。  
+**输出：** 数据集元数据、匹配总数、当前批次调色板。  
+**状态：** 首批和后续每批 24 个；同一数据集内查询；稳定排序在相同值时保留源顺序。  
+**失败行为：** 网络或整体文件解析失败返回可重试状态；空结果与加载失败必须区分。运行时防御性校验发现单条调色板损坏时隔离该记录、继续提供其余有效记录，并显示数据完整性提示；manifest 或数据集索引损坏时停止加载该数据集。
+
+###### 5.2.2.1.1 切换数据集
+
+1. 从路由读取目标 `datasetId`。
+2. 清除上一数据集的查询条件、批次和滚动恢复状态。
+3. 加载目标 manifest 与调色板产物。
+4. 校验路由标识与产物标识一致。
+5. 展示首批 24 个结果或明确错误/空状态。
+
+**需求覆盖：** `PR-PAL-001`、`PR-PAL-005`。
+
+##### 5.2.2.2 色彩计算组件
+
+**目的：** 为显示、复制、筛选派生和对比度提供与 UI 解耦的纯函数接口。  
+**输入：** 规范化 HEX 或内部完整精度颜色。  
+**输出：** RGB、HSL、OKLCH、sRGB 映射信息、对比度结果。  
+**依赖：** 自有 `ColorAdapter` 接口及待确认的第三方色彩库。  
+**失败行为：** 构建时非法颜色直接报错；运行时遇到损坏产物时返回显式错误，不猜测修复。
+
+##### 5.2.2.3 复制与导出组件
+
+**目的：** 将当前调色板转换为剪贴板文本或下载文件。  
+**输入：** 一个调色板、所属数据集元数据、目标格式。  
+**输出：** 单色文本、整组文本、CSS Variables；P1 输出 JSON、Tailwind 或 PNG。  
+**失败行为：** Clipboard 拒绝时展示可选择文本；图片导出时字体未完成加载则阻止导出并提示。
+
+#### 5.2.3 字体预览域
+
+**职责：** 管理内置字体目录、单个会话字体、预览文本、八个排版层级和观察模式。  
+**需求：** `PR-TYP-001`～`PR-TYP-004`、`PR-TYP-006`。  
+**边界：** 不读取调色板颜色，不使用运行时远程字体服务，不持久化用户文件或参数。
+
+##### 5.2.3.1 字体目录与会话字体组件
+
+**内置字体：** IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed；静态字重 400、500、600、700；WOFF2；SIL OFL 1.1。  
+**内置字体元数据：** 启动或进入字体预览时读取各 typeface 的 `metadata.json`，据此生成可选字体、字重、样式、来源和许可信息；JSON 中列出的 `filename` 必须与打包文件一一对应。  
+**会话字体输入：** 一个 `.woff2`、`.woff`、`.ttf` 或 `.otf` 文件，最大 20 MiB。  
+**处理：** 先检查扩展名与大小，再读取 `ArrayBuffer` 并创建 `FontFace`；加载成功后加入 `document.fonts`。选择新文件时移除旧 `FontFace` 并释放引用。  
+**失败行为：** 保持当前内置字体或回退栈，显示错误，不清空其他预览状态。
+
+##### 5.2.3.2 排版预览状态组件
+
+**拥有状态：** 当前预设/文本、当前字体、八个层级参数、浅色/深色观察模式。  
+**文本预设：** 中文、English、中英混排；默认中文；应用预设前提示覆盖已编辑文本。  
+**恢复：** 支持恢复当前层级或全部层级默认值。  
+**会话字体限制：** 用户字体默认按 400 展示，未提供的字重不得伪装为真实字重；变量字体和多文件字族留待后续版本。
+
+#### 5.2.4 构建数据域
+
+**职责：** 验证固定版本源数据、生成派生字段、输出按来源隔离的确定性运行时产物和诊断报告。  
+**需求：** `PR-PAL-001`、`PR-PAL-004`、数据与内容要求。  
+**触发：** `npm run build:palettes`，并作为应用构建的前置步骤。
+
+##### 5.2.4.1 数据校验器
+
+**Schema 校验：** 必填字段、类型、四色数量和基本格式。  
+**业务校验：** 数据集与调色板 ID 唯一、归属一致、颜色可解析、许可证和归属字段存在。  
+**结果：** 错误终止构建；警告允许继续；终端摘要和 JSON 报告记录来源、位置、问题和严重级别。
+
+##### 5.2.4.2 调色板编译器
+
+**处理顺序：** 读取 → 校验 → 规范化 → 色彩派生 → 标签归一化 → 按来源输出。  
+**确定性：** 相同输入必须生成相同数据内容；构建时间只写入独立报告，不写入运行时数据集。  
+**输出：** 数据集索引及每个来源独立的 JSON 文件。
+
+#### 5.2.5 质量与交付域
+
+**职责：** 在合并与发布前执行静态检查、单元测试、组件测试、生产构建和部署。  
+**需求：** 非功能需求、MVP 发布验收。  
+**目标流水线：** `npm ci` → lint → i18n 校验 → 调色板编译 → 测试 → 应用构建 → Pages artifact → deploy。任一步失败均不得发布新产物。
+
+### 5.3 测试设计
+
+| 测试层级 | 覆盖内容 | 目标工具 |
+| --- | --- | --- |
+| 单元测试 | 色值格式化、对比度、OKLCH 分类、排序稳定性、CSS/JSON 序列化、参数钳制 | Vitest |
+| Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、确定性输出 | Vitest + 构建脚本 |
+| 组件测试 | 数据集选择、复制降级、字体错误、参数恢复、i18n 缺失键、键盘操作 | Testing Library |
+| 路由测试 | 六个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
+| 浏览器验收 | 320px、200% 缩放、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace | 自动化工具 TBD + 人工审查 |
+| 发布冒烟 | `/chroma-type/` 资源、Hash 深链接、数据与字体文件、无阻断控制台异常 | 部署后检查，工具 TBD |
+
+## 6. 数据设计
+
+### 6.1 持久/静态数据
+
+#### 6.1.1 调色板源数据
+
+每个来源使用 `data/palettes/<datasetId>/` 独立目录，包含 manifest、调色板源记录和许可证原文。源数据固定版本并进入版本控制；普通构建不在网络上抓取最新数据。
+
+#### 6.1.2 运行时调色板数据
+
+`public/generated/palettes/` 包含一个数据集索引和各来源独立 JSON。应用必须先选择数据集，再加载该来源内容。运行时对象视为不可变；复制和导出均携带数据集归属。
+
+#### 6.1.3 字体与翻译资源
+
+内置字体文件、许可证和 typeface 元数据随构建产物发布。每个 typeface 的 `metadata.json` 使用第 4.8 节结构；构建过程必须验证必填字段、日期格式、`fonts` 非空、字重为数字、`filename` 对应文件存在，以及 `source.repository_url` 与 `source.commit` 均已提供。翻译资源位于 `src/i18n/locales/zh-CN/` 并由模块直接导入，MVP 不发起翻译资源网络请求。字体的确切上游版本、实际文件清单和校验和见第 9 章待确认项。
+
+#### 6.1.4 用户持久数据
+
+不适用。MVP 不创建收藏、最近使用、偏好、账号或其他用户持久数据。
+
+### 6.2 瞬态/动态数据
+
+- React 局部状态保存页面内交互值；
+- URL 路径保存活动数据集和调色板；
+- P1 查询参数保存调色板搜索、筛选和排序条件；
+- 内存保存批次、滚动恢复、预览文本、排版参数和当前会话字体；
+- 导出所需 Blob/Object URL 在下载完成或组件卸载后释放；
+- 页面刷新后不承诺恢复字体文件、预览文本或排版参数。
+
+### 6.3 外部接口数据
+
+MVP 没有业务 API 数据交换。外部数据边界包括：
+
+- 构建时纳入仓库的开放调色板数据、许可证和归属说明；
+- 构建时纳入仓库的 IBM Plex 字体和 OFL 许可证；
+- 用户主动选择的本地字体二进制，仅在当前浏览器文档中读取；
+- 用户主动生成并保存的文本、JSON 或图片导出物；
+- GitHub Pages 提供静态资源和可能存在的平台基础访问日志。
+
+### 6.4 数据转换
+
+#### 6.4.1 调色板构建转换
+
+```mermaid
+flowchart LR
+    A[来源目录与 manifest] --> B[Schema 校验]
+    B --> C[业务规则校验]
+    C --> D[HEX 规范化]
+    D --> E[OKLCH 派生]
+    E --> F[标签归一化]
+    F --> G[来源隔离 JSON]
+    B --> H[诊断报告]
+    C --> H
+```
+
+标签处理仅去除首尾空格、合并连续空白并对英文忽略大小写去重；展示仍保留来源原文，不自动翻译或合并近义词。
+
+#### 6.4.2 色彩分类
+
+| 派生值 | 规则 |
+| --- | --- |
+| 明度 | 四色 OKLCH L 平均值；`< 0.40` 深色，`0.40 ≤ L < 0.70` 均衡，`≥ 0.70` 明亮 |
+| 鲜艳程度 | 四色 OKLCH C 平均值；`< 0.06` 柔和，`0.06 ≤ C < 0.15` 均衡，`≥ 0.15` 鲜艳 |
+| 无彩色 | 单色 C `< 0.02`，不参与色相分类；四色均满足时标记无彩色 |
+| 多色 | 至少包含三个不同有彩色色相分类 |
+| 红 | H 位于 `[15°, 45°)` |
+| 橙 | H 位于 `[45°, 75°)` |
+| 黄 | H 位于 `[75°, 115°)` |
+| 绿 | H 位于 `[115°, 170°)` |
+| 青 | H 位于 `[170°, 220°)` |
+| 蓝 | H 位于 `[220°, 280°)` |
+| 紫 | H 位于 `[280°, 325°)` |
+| 粉 | H 位于 `[325°, 360°)` 或 `[0°, 15°)` |
+
+分类属于产品筛选口径，不声明为颜色科学标准。排序使用未舍入数值，相同值保持源数据顺序。
+
+#### 6.4.3 色值显示转换
+
+- HEX：大写 `#RRGGBB`；
+- RGB：三个 0～255 整数，使用空格分隔；
+- HSL：各数值最多 1 位小数；
+- OKLCH：L 为百分比且最多 1 位小数，C 最多 3 位，H 最多 1 位；
+- 去除无意义末尾零；
+- 内部保留完整精度，不以显示结果执行连续转换；
+- 超出 sRGB 时标记并输出映射后的 sRGB 结果；
+- 不接受或输出 Alpha。
+
+#### 6.4.4 CSS Variables 生成
+
+CSS 导出按照调色板原始顺序生成 `--palette-color-1` 至 `--palette-color-4`，包裹在单个 `:root` 块内。输出使用大写 HEX，不依赖具体 CSS 框架。
+
+#### 6.4.5 会话字体转换
+
+本地文件通过 `File.arrayBuffer()` 读取并传入 `FontFace`。系统不修改、转换或上传字体二进制。加载完成前不应用字体；失败时丢弃失败对象并保持先前有效字体。
+
+## 7. 用户界面设计
+
+### 7.1 用户界面设计总览
+
+应用包含产品入口、数据集选择、数据集调色板、调色板详情、字体预览和产品与来源信息六个页面。调色板与字体预览为并列一级入口。当前未提供正式视觉稿；布局细节遵循 Feature Design 的桌面/移动逻辑，具体视觉样式仍为 TBD。
+
+共同约束：
+
+- 从 320px 宽度起可完成核心任务；
+- 触控目标最小 44 × 44 CSS px；
+- 200% 缩放下不丢失内容或核心操作；
+- 键盘焦点顺序与视觉顺序一致；
+- 状态不能只用颜色表达；
+- 无限滚动同时提供键盘可操作的“加载更多”后备入口；
+- 英文后续加入时不得依赖固定中文字符宽度。
+
+### 7.2 用户界面导航流
+
+| 页面 | HashRouter 路由 | 主要职责 |
+| --- | --- | --- |
+| 产品入口 | `#/` | 进入调色板或字体预览 |
+| 数据集选择 | `#/palettes` | 浏览来源、版本和许可摘要 |
+| 数据集调色板 | `#/palettes/:datasetId` | 浏览当前来源的调色板 |
+| 调色板详情 | `#/palettes/:datasetId/:paletteId` | 格式、复制、对比度、来源与导出 |
+| 字体预览 | `#/typography` | 文本、字体、层级参数和观察模式 |
+| 产品与来源信息 | `#/about` | 隐私、数据集、字体、许可和归属 |
+
+```mermaid
+flowchart TD
+    Home[产品入口 #/] --> Datasets[数据集选择 #/palettes]
+    Datasets --> List[数据集调色板 #/palettes/:datasetId]
+    List --> Detail[调色板详情 #/palettes/:datasetId/:paletteId]
+    Detail --> List
+    Home --> Type[字体预览 #/typography]
+    Home --> About[产品与来源信息 #/about]
+    Datasets --> About
+    Type --> About
+```
+
+### 7.3 用例与用户功能
+
+#### 7.3.1 浏览并打开调色板
+
+**用户目标：** 在单一来源中发现可复用的四色调色板。  
+**入口：** `#/palettes`。  
+**流程：** 选择数据集 → 加载首批 24 项 → 滚动或使用“加载更多” → 打开详情。  
+**状态：** 加载中、失败/重试、空数据、加载更多、全部加载完成。  
+**结果：** 进入带有有效 `datasetId` 和 `paletteId` 的详情页。  
+**需求：** `PR-PAL-001`、`PR-PAL-003`。
+
+#### 7.3.2 复制或导出调色板
+
+**用户目标：** 获取单个色值、整组颜色或 CSS Variables。  
+**入口：** 调色板卡片或详情。  
+**流程：** 选择格式 → 生成文本 → 请求 Clipboard → 播报结果。Clipboard 不可用时展示可选择文本。  
+**结果：** 保持原始颜色顺序，并保留来源边界。  
+**需求：** `PR-PAL-002`、`PR-PAL-004`、`PR-EXP-001`。
+
+#### 7.3.3 预览字体和排版层级
+
+**用户目标：** 使用内置字体或当前会话本地字体检查文本层级。  
+**入口：** `#/typography`。  
+**流程：** 选择预设或编辑文本 → 选择字体/本地文件 → 调整某一层级参数 → 切换观察模式。  
+**验证：** 文件扩展名、20 MiB 上限、浏览器字体加载结果和参数范围。  
+**状态：** 字体加载中、加载失败、当前字体、已编辑文本覆盖确认。  
+**需求：** `PR-TYP-001`～`PR-TYP-004`、`PR-TYP-006`。
+
+#### 7.3.4 检查颜色对比度
+
+**用户目标：** 了解当前四色调色板内部颜色对的文本对比度。  
+**入口：** 调色板详情。  
+**流程：** 详情载入后计算六组颜色对 → 展示数值及普通/大文本 AA、AAA 状态 → 解释判定边界。  
+**结果：** 用户得到颜色对级别信息，不得到整体调色板合规声明。  
+**需求：** `PR-A11Y-001`。
+
+## 8. 其他接口
+
+### 8.1 IF-001 构建时文件接口
+
+| 属性 | 设计 |
+| --- | --- |
+| 所有者 | ChromaType 仓库维护者 |
+| 目的 | 将固定版本调色板来源编译为只读运行时数据 |
+| 输入 | `data/palettes/<datasetId>/` 与 `schemas/` |
+| 输出 | `public/generated/palettes/`、终端摘要、JSON 报告 |
+| 协议 | 本地文件系统；不定义网络 API |
+| 失败 | Schema 或业务错误使命令返回非零并阻止应用构建 |
+| 版本 | 由 manifest 与产物 `schemaVersion` 表达 |
+
+### 8.2 IF-002 Clipboard 接口
+
+| 属性 | 设计 |
+| --- | --- |
+| API | `navigator.clipboard.writeText()` |
+| 目的 | 复制色值、调色板和 CSS Variables |
+| 输入 | 已格式化纯文本 |
+| 安全边界 | 只在用户触发的操作中调用；需要安全上下文和浏览器许可 |
+| 失败 | 捕获拒绝或不可用状态，展示可选择的纯文本，不自动重试 |
+
+### 8.3 IF-003 File 与 FontFace 接口
+
+| 属性 | 设计 |
+| --- | --- |
+| API | 文件选择控件、`File.arrayBuffer()`、`FontFace`、`document.fonts` |
+| 目的 | 当前文档内预览用户本地字体 |
+| 输入限制 | 单文件；woff2/woff/ttf/otf；最大 20 MiB |
+| 数据流 | 用户设备 → 浏览器内存 → FontFaceSet；不离开设备 |
+| 失败 | 拒绝无效文件、保留有效回退字体、显示本地化错误 |
+| 清理 | 替换或卸载时从 FontFaceSet 移除并释放引用 |
+
+### 8.4 IF-004 URL Hash 与查询参数接口
+
+| 属性 | 设计 |
+| --- | --- |
+| 目的 | 静态托管下恢复页面、数据集、调色板及 P1 查询条件 |
+| 路径 | 第 7.2 节六个 HashRouter 路由 |
+| 校验 | `datasetId`、`paletteId` 必须与构建产物匹配 |
+| 失败 | 显示未找到状态及返回数据集选择入口 |
+| 隐私 | URL 不包含字体文件、预览文本或用户创作内容 |
+
+### 8.5 IF-005 GitHub Pages 发布接口
+
+| 属性 | 设计 |
+| --- | --- |
+| 触发 | `main` 分支更新或手动触发 |
+| 构建 | GitHub Actions 执行锁定依赖安装、校验、测试和 Vite 生产构建 |
+| 产物 | `dist/` |
+| Vite base | `/chroma-type/`，自定义域名启用前需复核 |
+| 权限 | workflow 只申请读取内容、写入 Pages 和 OIDC 部署所需权限 |
+| 失败 | 不上传或部署失败构建，保留上一成功版本 |
+
+### 8.6 外部业务接口
+
+不适用。MVP 不调用后端业务 API、远程字体服务、翻译服务、分析服务或用户数据存储服务。
+
+## 9. 额外设计特性与待确认事项
+
+### 9.1 性能与容量策略
+
+- 调色板列表按 24 项分批渲染，避免一次创建全部卡片；
+- 调色板数据按当前来源加载，不预先合并所有来源；
+- 字体只加载当前选择所需资源；内置字体可按页面或实际使用范围拆分；
+- 颜色和排版参数变化应同步更新当前预览，不执行网络请求；
+- LCP、INP、CLS 的具体发布预算需在目标设备与网络基线确定后补充。
+
+### 9.2 待确认事项
+
+| ID | 事项 | 影响 | 状态 |
+| --- | --- | --- | --- |
+| `ISSUE-001` | 在 `culori` 与 `colorjs.io` 中确定色彩计算库及锁定版本 | 色值转换、OKLCH、色域映射、对比度与构建脚本 | Open |
+| `ISSUE-002` | 确定 Tailwind CSS 应用版本及 P1 Tailwind 导出目标语法 | 样式构建和导出兼容性 | Open |
+| `ISSUE-003` | 确定各开放数据集的固定版本、首发分配和最终许可证审查结果 | 48 组内容、归属和再分发 | Open |
+| `ISSUE-004` | 按已确认的 typeface 元数据结构填写并固定 IBM Plex 的实际版本、来源提交、文件清单和校验和 | 可重复构建、体积和许可证追溯 | Open |
+| `ISSUE-005` | 提供正式视觉稿或设计系统 | 组件视觉、间距、断点和最终页面布局 | Open |
+| `ISSUE-006` | 定义目标设备/网络基线及 LCP、INP、CLS 预算 | 性能验收 | Open |
+| `ISSUE-007` | 选择浏览器端自动化和可访问性检查工具 | 跨浏览器、320px、200% 缩放和键盘回归 | Open |
+| `ISSUE-008` | 在首次安装时锁定 React Router、i18next、Tailwind、Vitest 与 Testing Library 的兼容版本 | 构建稳定性和维护策略 | Open |
+
+### 9.3 已延期能力
+
+`PR-CLR-001`、`PR-CLR-002`、`PR-CLR-003`、`PR-CLR-004`、`PR-CLR-005` 对应的独立转换器、渐变、和谐色、图片取色和色盲模拟暂不设计组件或运行时入口。未来启用任一能力时，应先更新 PRD、Feature Design 和本文，再进入实现。
+
+## 10. 参考资料
+
+| 资料 | 用途 | 状态/日期 |
+| --- | --- | --- |
+| [ChromaType Product Requirements](Product-Requirements) | 产品范围、需求编号、验收标准和约束 | Draft，2026-10-06 |
+| [ChromaType Feature Design](Feature-Design) | 功能流程、字段、页面和已确认决策 | Draft，更新至 2026-10-07 |
+| [ChromaType Wiki 首页](Home) | 项目定位与计划技术栈 | 功能设计阶段 |
+| 主仓库 `package.json`、`vite.config.ts`、`src/` | 当前实现与依赖基线 | 2026-10-07 检查 |
+| [React Router HashRouter](https://reactrouter.com/api/declarative-routers/HashRouter) | Hash 路由机制 | 2026-10-07 检查 |
+| [Vite：Deploying a Static Site](https://vite.dev/guide/static-deploy.html#github-pages) | GitHub Pages 的 `base` 与 Actions 部署方式 | 2026-10-07 检查 |
+| [react-i18next：Getting Started](https://react.i18next.com/getting-started) | React 与 i18next 集成 | 2026-10-07 检查 |
+| [i18next Namespaces](https://www.i18next.com/principles/namespaces) | 翻译资源命名空间 | 2026-10-07 检查 |
+| [i18next Configuration Options](https://www.i18next.com/overview/configuration-options) | 语言回退和缺失键配置 | 2026-10-07 检查 |
+| [MDN FontFace](https://developer.mozilla.org/en-US/docs/Web/API/FontFace) | 会话字体加载接口 | 2026-10-07 检查 |
+| [MDN Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) | 剪贴板写入与失败边界 | 2026-10-07 检查 |
+| [Google Fonts Metadata Guide](https://github.com/googlefonts/googlefonts.github.io/blob/main/gf-guide/metadata.md) | typeface 元数据字段及 `METADATA.pb` 语义来源 | 2026-10-07 检查 |
+| [Google Fonts Repository README](https://github.com/google/fonts/blob/main/README.md) | 字体家族目录与 `METADATA.pb` 文件组织说明 | 2026-10-07 检查 |
+| [WCAG 2.2](https://www.w3.org/TR/WCAG22/) | 产品可访问性发布基线 | 2026-10-07 检查 |
+
+## 11. 术语表
+
+| 术语 | 定义 |
+| --- | --- |
+| SDD | Software Design Document，软件设计说明书 |
+| SPA | Single-Page Application，单页应用 |
+| 数据集 | 单一来源的一组调色板及其来源、版本和许可证元数据 |
+| 活动数据集 | 用户当前选择并浏览的唯一数据集 |
+| 调色板 | 属于一个数据集的有序四色集合 |
+| 构建产物 | 源数据经校验和派生处理后供运行时只读加载的文件 |
+| 会话字体 | 用户本地选择、只在当前浏览器文档中使用且不持久化的字体 |
+| i18n | 国际化文案与语言资源管理机制 |
+| HashRouter | 将路由位置保存在 URL hash 中的客户端路由方式 |
+| WCAG | Web Content Accessibility Guidelines；本项目目标为 2.2 Level AA |
+| OKLCH | 用于颜色表示、分类和排序的感知均匀颜色空间 |

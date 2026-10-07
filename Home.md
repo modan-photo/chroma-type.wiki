@@ -6,7 +6,7 @@
 - 在线站点：GitHub Pages
 - 技术栈：React + TypeScript + Vite
 - 许可证：MIT
-- 当前阶段：功能设计
+- 当前阶段：软件设计
 
 ## 项目定位
 
@@ -140,9 +140,9 @@ npm run preview
 | --- | --- |
 | [Product Requirements](Product-Requirements) | 产品目标、用户画像、核心场景 |
 | [Feature Design](Feature-Design) | 功能清单、交互流程、优先级 |
+| [Software Design](Software-Design) | 软件架构、模块、数据、接口与部署设计 |
 | [Information Architecture](Information-Architecture) | 页面结构、导航、内容组织 |
 | [Design System](Design-System) | 色彩、字体、间距、组件规范 |
-| [Technical Architecture](Technical-Architecture) | 技术选型、模块划分、构建部署 |
 | [Data Model](Data-Model) | 调色板、字体与会话数据结构 |
 | [Routes and Pages](Routes-and-Pages) | 路由表与页面职责 |
 | [Palette Module](Palette-Module) | 调色板浏览、详情、生成、复制 |
