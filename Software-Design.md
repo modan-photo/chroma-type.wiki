@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.6 |
+| 版本 | 0.7 |
 | 状态 | Draft |
 | 日期 | 2026-10-07 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
@@ -36,6 +36,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | 2026-10-07 | 0.4 | 确认 `colorjs.io@0.7.1` 色彩计算方案并关闭 ISSUE-001 | TBD |
 | 2026-10-07 | 0.5 | 确认 Tailwind CSS v4 应用集成与 P1 导出格式并关闭 ISSUE-002 | TBD |
 | 2026-10-07 | 0.6 | 将 ISSUE-003 保留为待处理，首发数据集需先进一步完成功能细化 | TBD |
+| 2026-10-07 | 0.7 | 固定 IBM Plex 字体版本、来源提交、WOFF2 文件及 SHA-256 并关闭 ISSUE-004 | TBD |
 
 ## 2. 概述
 
@@ -103,7 +104,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | `PR-EXP-002` | 5.2.2.3 复制与导出组件；6.3 导出数据；6.4.5 Tailwind CSS v4 主题片段生成 | P1 JSON 和 Tailwind v4 片段 |
 | `PR-EXP-003` | 5.2.2.3 复制与导出组件；6.3 导出数据 | P1 调色板和字体预览图片 |
 | `PR-CLR-001`、`PR-CLR-002`、`PR-CLR-003`、`PR-CLR-004`、`PR-CLR-005` | 9. Outstanding Issues | 已延期，不属于 MVP 实现范围 |
-| `PR-I18N-001` | 5.2.1.2 国际化组件；6.1.3 翻译资源 | 内置中文资源、回退和构建校验 |
+| `PR-I18N-001` | 5.2.1.2 国际化组件；6.1.4 翻译资源 | 内置中文资源、回退和构建校验 |
 | `PR-I18N-002` | 5.2.1.2 国际化组件；9. Outstanding Issues | P1 英文资源和语言切换扩展点 |
 
 ## 3. 系统架构
@@ -190,6 +191,10 @@ flowchart LR
 >
 > 应用精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`，通过 Vite 插件接入，并在样式入口使用 `@import "tailwindcss";`。P1 Tailwind 导出只面向 Tailwind CSS v4，生成顶层 `@theme` 颜色变量，不生成 v3 JavaScript 配置，也不清空默认颜色主题。
 
+> **DD-011 — MVP 固定打包四个 IBM Plex typeface 的静态 WOFF2。**
+>
+> 字体只从 IBM Plex 官方发布包导入；每个 typeface 仅包含 normal 样式的 400、500、600、700 四个字重，不打包 Italic、Variable、TTF 或 OTF。每个目录保存既定结构的 `metadata.json`、SIL OFL 1.1 许可证及独立的 `checksums.sha256`；构建必须同时核对完整来源提交、文件白名单和 SHA-256。
+
 ### 3.4 目标目录结构
 
 ```text
@@ -207,6 +212,8 @@ chroma-type/
 ├─ public/
 │  ├─ fonts/<typeface>/
 │  │  ├─ metadata.json
+│  │  ├─ checksums.sha256
+│  │  ├─ LICENSE.txt
 │  │  └─ <font files>
 │  └─ generated/palettes/
 ├─ src/
@@ -418,7 +425,17 @@ chroma-type/
 
 该示例只定义数据结构，不表示 Chewy 属于 MVP 内置字体清单。MVP 仍使用已确认的 IBM Plex 字族；其 JSON 必须使用相同字段结构并记录实际文件、许可证与来源提交。
 
-### 4.9 `I18nResourceSet`
+### 4.9 `TypefaceChecksumManifest`
+
+`checksums.sha256` 不扩展用户已确认的 typeface 元数据 JSON 字段。文件采用 UTF-8、LF 和常见 SHA-256 清单格式，每行记录 64 位小写十六进制摘要、两个空格及文件名，并按文件名字典序排列：
+
+```text
+<sha256>  <filename>
+```
+
+构建只接受 `metadata.json` 中声明且同时存在于校验清单的字体文件。缺少条目、存在未声明文件、摘要不匹配或文件名不一致均为构建错误。
+
+### 4.10 `I18nResourceSet`
 
 | 字段 | 类型 | 约束与含义 |
 | --- | --- | --- |
@@ -563,7 +580,7 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 | 测试层级 | 覆盖内容 | 目标工具 |
 | --- | --- | --- |
 | 单元测试 | 色值格式化、对比度、OKLCH 分类、排序稳定性、CSS/JSON/Tailwind v4 序列化、参数钳制 | Vitest |
-| Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、确定性输出 | Vitest + 构建脚本 |
+| Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、字体白名单/SHA-256、确定性输出 | Vitest + 构建脚本 |
 | 组件测试 | 数据集选择、复制降级、字体错误、参数恢复、i18n 缺失键、键盘操作 | Testing Library |
 | 路由测试 | 六个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
 | 浏览器验收 | 320px、200% 缩放、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace | 自动化工具 TBD + 人工审查 |
@@ -585,11 +602,47 @@ Tailwind v4 导出至少验证：只生成四个 `--color-palette-*` 变量；�
 
 `public/generated/palettes/` 包含一个数据集索引和各来源独立 JSON。应用必须先选择数据集，再加载该来源内容。运行时对象视为不可变；复制和导出均携带数据集归属。
 
-#### 6.1.3 字体与翻译资源
+#### 6.1.3 字体资源与元数据
 
-内置字体文件、许可证和 typeface 元数据随构建产物发布。每个 typeface 的 `metadata.json` 使用第 4.8 节结构；构建过程必须验证必填字段、日期格式、`fonts` 非空、字重为数字、`filename` 对应文件存在，以及 `source.repository_url` 与 `source.commit` 均已提供。翻译资源位于 `src/i18n/locales/zh-CN/` 并由模块直接导入，MVP 不发起翻译资源网络请求。字体的确切上游版本、实际文件清单和校验和见第 9 章待确认项。
+内置字体文件、许可证和 typeface 元数据随构建产物发布。每个 typeface 的 `metadata.json` 使用第 4.8 节结构；四个 typeface 的 `date_added` 固定为 `2026-10-07`、`license` 固定为 `OFL`，`fonts` 只登记 normal 样式的 400、500、600 和 700。`post_script_name`、`full_name`、`copyright` 与 `subsets` 必须从所固定的上游文件及官方资料抄录，不得由文件名猜测。
 
-#### 6.1.4 用户持久数据
+固定来源：
+
+| Typeface | 官方包版本 | 来源提交（完整 SHA） | 文件数 |
+| --- | --- | --- | ---: |
+| IBM Plex Sans SC | `@ibm/plex-sans-sc@1.1.0` | `222657a016f31e6d913ede88520de7dec84dc81b` | 4 |
+| IBM Plex Serif | `@ibm/plex-serif@2.0.0` | `434af578549afcfdabd281f386e0ff7314fd20b0` | 4 |
+| IBM Plex Mono | `@ibm/plex-mono@2.5.0` | `2f9ba1b25957d958db71a849e85d72e3ecfb845a` | 4 |
+| IBM Plex Sans Condensed | `@ibm/plex-sans-condensed@2.0.0` | `bb3ab6404e1881ea286f8742dc839e09057db6dd` | 4 |
+
+固定文件清单：
+
+| Typeface | 字重 | 文件名 | 字节数 | SHA-256 |
+| --- | ---: | --- | ---: | --- |
+| IBM Plex Sans SC | 400 | `IBMPlexSansSC-Regular.woff2` | 3,813,972 | `dc51399ce38f7200806df891476d7216a81c8aede47284e421a54413608c407c` |
+| IBM Plex Sans SC | 500 | `IBMPlexSansSC-Medium.woff2` | 3,982,736 | `e0b63393631466eaca682444a0734eac6f3d6e9667d133e50ae1eeafae525cb6` |
+| IBM Plex Sans SC | 600 | `IBMPlexSansSC-SemiBold.woff2` | 4,020,292 | `31c2e2375deec6d2ea3d371bec2d3cb2bfe43a51a9e8af986d5b25cd7cb279d3` |
+| IBM Plex Sans SC | 700 | `IBMPlexSansSC-Bold.woff2` | 3,874,964 | `359d084a1aa6a4376bd6544d154c0aa0ba2c7d1e8866aca2ef5cf7626c0465f5` |
+| IBM Plex Serif | 400 | `IBMPlexSerif-Regular.woff2` | 69,400 | `024ebce13cec984b46e350dd85fa7c01105c777e116bfe95f097ad7fa93f39f2` |
+| IBM Plex Serif | 500 | `IBMPlexSerif-Medium.woff2` | 73,052 | `f66376aeb33a5b32116558e0de53b76b48531f6388e352aeeb35ad82ea05cfaa` |
+| IBM Plex Serif | 600 | `IBMPlexSerif-SemiBold.woff2` | 73,440 | `030d808e82f99ebe5c21d50745bd06e5ce16ad9e94b360f5adcc19362beb5344` |
+| IBM Plex Serif | 700 | `IBMPlexSerif-Bold.woff2` | 69,300 | `3b9eb99793dd9fed419aaf1af03559ea28bac17b7cb6146e7f8fc3db813621fe` |
+| IBM Plex Mono | 400 | `IBMPlexMono-Regular.woff2` | 49,248 | `ba204497f16b6d334cee9d1e963a831b73e3a56e1d6300a8489d18df7214b350` |
+| IBM Plex Mono | 500 | `IBMPlexMono-Medium.woff2` | 50,400 | `33faf307fa6031fb4062276d7320a6d632de890cbb347576fd80cfa01077bc25` |
+| IBM Plex Mono | 600 | `IBMPlexMono-SemiBold.woff2` | 50,600 | `6a825b4824c01cbb401e829e5a066a1818411bcb3538b5a5792c5ca9b82343c3` |
+| IBM Plex Mono | 700 | `IBMPlexMono-Bold.woff2` | 50,380 | `ea576f38d05cc44cca48c45314984beb8cc1d2b886f58e1dce99f15dc344eb1d` |
+| IBM Plex Sans Condensed | 400 | `IBMPlexSansCondensed-Regular.woff2` | 63,228 | `a71a56e516751883cb7877112d39f9c13b92c2dc15caaf00277b7f9d941d673a` |
+| IBM Plex Sans Condensed | 500 | `IBMPlexSansCondensed-Medium.woff2` | 65,888 | `eb93da02ace70c39e4c4e811b8b02dd5f5d4804d186202d6668bea60d22f57d0` |
+| IBM Plex Sans Condensed | 600 | `IBMPlexSansCondensed-SemiBold.woff2` | 66,040 | `385a082a1eac88343eab01fb6746be04b7175dacaf4550b17dee76ea0f78126d` |
+| IBM Plex Sans Condensed | 700 | `IBMPlexSansCondensed-Bold.woff2` | 63,344 | `e1481c7a925b4bfb31bcbff09182b43d5f1c1eab7834a2b6ac51ac75b8c3f9a1` |
+
+上述 16 个文件合计 16,436,284 字节。构建过程必须验证：元数据必填字段与日期格式正确；仅存在上述样式、字重和文件；文件大小及 SHA-256 与清单一致；`source.repository_url` 为 `https://github.com/IBM/plex`；`source.commit` 与对应版本表一致；每个 typeface 目录包含未经修改的 SIL OFL 1.1 许可证。字体资源按当前选择加载，不在字体页面初次进入时并行加载全部 16 个文件。
+
+#### 6.1.4 翻译资源
+
+翻译资源位于 `src/i18n/locales/zh-CN/` 并由模块直接导入，MVP 不发起翻译资源网络请求。
+
+#### 6.1.5 用户持久数据
 
 不适用。MVP 不创建收藏、最近使用、偏好、账号或其他用户持久数据。
 
@@ -835,7 +888,6 @@ flowchart TD
 | ID | 事项 | 影响 | 状态 |
 | --- | --- | --- | --- |
 | `ISSUE-003` | 进一步细化首发数据集功能，再确定开放数据集清单、固定版本、首发分配、编排规则和最终许可证审查结果 | 48 组内容、交互范围、归属和再分发 | 待处理 |
-| `ISSUE-004` | 按已确认的 typeface 元数据结构填写并固定 IBM Plex 的实际版本、来源提交、文件清单和校验和 | 可重复构建、体积和许可证追溯 | Open |
 | `ISSUE-005` | 提供正式视觉稿或设计系统 | 组件视觉、间距、断点和最终页面布局 | Open |
 | `ISSUE-006` | 定义目标设备/网络基线及 LCP、INP、CLS 预算 | 性能验收 | Open |
 | `ISSUE-007` | 选择浏览器端自动化和可访问性检查工具 | 跨浏览器、320px、200% 缩放和键盘回归 | Open |
@@ -847,6 +899,7 @@ flowchart TD
 | --- | --- | --- |
 | `ISSUE-001` | 使用 `colorjs.io@0.7.1` 的 `colorjs.io/fn` 入口；通过项目色彩适配器封装，固定使用 sRGB 目标和 `css` 色域映射方法，并由项目代码执行格式化及 Alpha 限制。 | 2026-10-07 |
 | `ISSUE-002` | 精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`；应用使用 Vite 插件和 CSS-first 配置；P1 导出使用 Tailwind CSS v4 顶层 `@theme` 变量，不包含 `@import`、v3 JavaScript 配置或默认主题重置。 | 2026-10-07 |
+| `ISSUE-004` | 从 IBM Plex 官方发布包固定四个 typeface；各使用 normal 400/500/600/700 的静态 WOFF2，共 16 个文件；完整来源提交、文件大小和 SHA-256 见第 6.1.3 节，校验和使用独立 `checksums.sha256` 保存。 | 2026-10-07 |
 
 ### 9.4 已延期能力
 
@@ -869,6 +922,9 @@ flowchart TD
 | [MDN Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) | 剪贴板写入与失败边界 | 2026-10-07 检查 |
 | [Google Fonts Metadata Guide](https://github.com/googlefonts/googlefonts.github.io/blob/main/gf-guide/metadata.md) | typeface 元数据字段及 `METADATA.pb` 语义来源 | 2026-10-07 检查 |
 | [Google Fonts Repository README](https://github.com/google/fonts/blob/main/README.md) | 字体家族目录与 `METADATA.pb` 文件组织说明 | 2026-10-07 检查 |
+| [IBM Plex](https://github.com/IBM/plex) | IBM Plex 官方字体仓库、字体家族与 OFL 授权 | 2026-10-07 检查 |
+| [IBM Plex Releases](https://github.com/IBM/plex/releases) | 四个 typeface 的固定发布版本与标签提交 | 2026-10-07 检查 |
+| [IBM Plex Sans SC License](https://github.com/IBM/plex/blob/master/packages/plex-sans-sc/LICENSE.txt) | SIL Open Font License 1.1 与保留字体名称 | 2026-10-07 检查 |
 | [Color.js](https://github.com/color-js/color.js) | 色彩空间、TypeScript 类型与函数式入口 | 2026-10-07 检查 |
 | [Color.js Gamut Mapping](https://colorjs.io/docs/gamut-mapping.html) | sRGB 与 CSS 色域映射方法 | 2026-10-07 检查 |
 | [Color.js Contrast](https://colorjs.io/docs/contrast) | WCAG 对比度计算 | 2026-10-07 检查 |
