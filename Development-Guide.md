@@ -171,7 +171,10 @@ chroma-type/
 │  │  ├─ checksums.sha256
 │  │  ├─ LICENSE.txt
 │  │  └─ <font files>
-│  └─ generated/palettes/
+│  └─ generated/
+│     ├─ palettes/
+│     └─ fonts/
+│        └─ manifest.json
 ├─ src/
 │  ├─ app/
 │  │  ├─ App.tsx
@@ -373,11 +376,16 @@ public/fonts/<typeface>/
 ├─ checksums.sha256
 ├─ LICENSE.txt
 └─ <四个固定 WOFF2>
+
+public/generated/fonts/
+└─ manifest.json
 ```
 
 `metadata.json` 字段设计来源于 Google Fonts 字体目录的 `METADATA.pb` 模型，并转换为标准 JSON。`fonts` 和 `subsets` 必须使用 JSON 数组。
 
 元数据必须包含已确认的 `name`、`designer`、`license`、`category`、`date_added`、`fonts`、`subsets` 和 `source`。每个字体记录包含 `name`、`style`、`weight`、`filename`、`post_script_name`、`full_name` 和 `copyright`。
+
+`public/generated/fonts/manifest.json` 是全部内置字体的运行时集合入口。它在构建阶段根据各 typeface 的 `metadata.json` 自动生成，包含结构版本、默认 typeface，以及各字体的稳定 ID、名称、元数据路径、许可证、分类、样式和字重摘要。不得手工编辑或维护第二份字体数组。
 
 ### 10.3 加入或更新内置字体
 
@@ -390,8 +398,10 @@ public/fonts/<typeface>/
 5. 保存未经修改的 SIL OFL 1.1 文本；
 6. 更新独立的 `checksums.sha256`；
 7. 校验文件白名单、字节数、摘要、元数据和许可证；
-8. 验证首页与调色板页面没有加载字体预览专用文件；
-9. 验证字体页只按当前选择加载所需文件，不预取全部 16 个文件。
+8. 重新生成并校验 `public/generated/fonts/manifest.json`；
+9. 验证清单摘要与单项元数据一致、默认项存在、顺序稳定且路径兼容 Vite base；
+10. 验证首页与调色板页面没有加载字体预览专用文件；
+11. 验证字体页先读取全局清单，再只按当前选择加载所需文件，不预取全部 16 个文件。
 
 完整固定版本、提交、文件大小和 SHA-256 以 [Software Design](Software-Design) 为准。
 
@@ -472,7 +482,7 @@ MVP 不需要：
 1. `npm ci`；
 2. lint 与类型检查；
 3. i18n 完整性；
-4. 调色板编译与字体校验；
+4. 调色板编译、字体校验与全局字体 manifest 生成；
 5. 单元、Schema、组件和路由测试；
 6. Vite 生产构建；
 7. Playwright 浏览器测试；

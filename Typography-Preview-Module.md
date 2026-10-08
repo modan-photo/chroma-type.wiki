@@ -119,7 +119,7 @@ flowchart LR
 | --- | --- |
 | 路径 | `#/typography` |
 | 目的 | 独立预览内置开放字体或当前会话字体 |
-| 数据依赖 | typeface 元数据、当前字体文件、简体中文翻译资源 |
+| 数据依赖 | 全局字体 manifest、typeface 元数据、当前字体文件、简体中文翻译资源 |
 | 初始文本 | 中文预设 |
 | 初始字体 | IBM Plex Sans SC |
 | 初始参数 | 八个层级的确认默认值 |
@@ -131,7 +131,9 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A[进入 #/typography] --> B[显示默认中文文本与八层级]
+    A[进入 #/typography] --> M[读取全局字体 manifest]
+    M --> B[显示默认中文文本与八层级]
+    M -->|失败| I[显示错误并保留有效字体或回退]
     B --> C{选择字体来源}
     C -- 内置字体 --> D[请求当前 typeface 与字重文件]
     C -- 本地文件 --> E[检查扩展名与 20 MiB 限制]
@@ -216,12 +218,13 @@ Serif、Mono 和 Condensed 缺少简体中文字符时回退到 IBM Plex Sans SC
 
 #### 加载流程
 
-1. 根据 typeface `metadata.json` 生成字体、字重、样式、来源和许可证选项；
-2. 用户选择内置字体或当前层级字重；
-3. 仅请求当前预览实际使用的 WOFF2，不预取全部 16 个文件；
-4. 加载期间显示目标字体名称和文本状态，其他文本与参数控件保持可用；
-5. 只有文件实际加载成功后才应用字体并声明当前正在使用；
-6. 加载失败时保留此前有效字体或回退栈，并提供重试或重新选择。
+1. 读取 `public/generated/fonts/manifest.json`，建立稳定排序的内置 typeface 选项并解析默认字体；
+2. 需要完整来源、版权或文件信息时，根据 `metadataPath` 读取对应 `metadata.json`；
+3. 用户选择内置字体或当前层级字重；
+4. 仅请求当前预览实际使用的 WOFF2，不预取全部 16 个文件；
+5. 加载期间显示目标字体名称和文本状态，其他文本与参数控件保持可用；
+6. 只有文件实际加载成功后才应用字体并声明当前正在使用；
+7. manifest、元数据或字体加载失败时保留此前有效字体或回退栈，并提供重试或重新选择。
 
 首页和调色板页面不得加载仅供字体预览使用的字族或字重。运行时不得请求 IBM、Google Fonts 或其他远程字体服务；所有内置字体文件均来自应用自身静态资源。
 
@@ -430,7 +433,21 @@ P1 能力不得在 MVP 中展示可点击但不可用的入口。
 
 重复的 `fonts { ... }` 映射为对象数组，重复的 `subsets: "..."` 映射为字符串数组。`post_script_name`、`full_name`、`copyright` 和 `subsets` 必须从固定的上游文件及官方资料抄录，不得根据文件名猜测。
 
-### 6.4 固定来源版本
+### 6.4 `TypefaceManifest`
+
+`public/generated/fonts/manifest.json` 是全部内置 typeface 的运行时集合入口，由构建根据各目录的 `metadata.json` 自动生成，不由人工编辑。
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `schemaVersion` | string | MVP 固定为 `1` |
+| `defaultTypefaceId` | string | MVP 固定为 `ibm-plex-sans-sc`，必须存在于 `typefaces` |
+| `typefaces` | `TypefaceManifestEntry[]` | MVP 恰好四项，按产品显示顺序排列 |
+
+每个条目包含唯一 `id`、派生的 `name`、base 相对 `metadataPath`、`license`、`category`、去重排序后的 `styles` 和升序 `weights`。除 `id` 与路径外，摘要字段必须从对应单项元数据派生。实际顺序固定为 IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed。
+
+清单不得包含构建时间、绝对 URL、本地路径、用户会话字体或字体二进制。相同输入必须产生字节级一致的清单。
+
+### 6.5 固定来源版本
 
 | Typeface | 官方包版本 | 来源提交 | 文件数 |
 | --- | --- | --- | ---: |
@@ -441,7 +458,7 @@ P1 能力不得在 MVP 中展示可点击但不可用的入口。
 
 四个 typeface 共 16 个 WOFF2 文件、16,436,284 字节。每个精确文件名、字节数和 SHA-256 以 Software Design 第 6.1.3 节为唯一明细基线，模块文档不复制第二份校验值清单。
 
-### 6.5 校验和清单
+### 6.6 校验和清单
 
 每个 typeface 目录独立保存 `checksums.sha256`，不向 `metadata.json` 增加校验字段。文件采用 UTF-8、LF，并按文件名字典序排列：
 
@@ -462,6 +479,9 @@ public/fonts/<typeface>/
 ├─ LICENSE.txt
 └─ <normal 400/500/600/700 WOFF2 files>
 
+public/generated/fonts/
+└─ manifest.json
+
 src/i18n/locales/zh-CN/
 ├─ common.json
 └─ typography.json
@@ -477,6 +497,9 @@ src/i18n/locales/zh-CN/
 - 文件白名单、字节数和 SHA-256 与 SDD 固定清单一致；
 - `source.repository_url` 与各 typeface 的固定提交正确；
 - 每个目录存在未经修改的 SIL OFL 1.1 许可证；
+- 全局 manifest 恰好包含四个唯一 ID、固定默认项和固定顺序；
+- manifest 摘要与单项元数据一致，路径可在应用 base 下解析；
+- 相同输入产生字节级一致的 manifest；
 - `typography` 与 `common` 命名空间不存在 MVP 缺失翻译键。
 
 任一错误都必须阻止应用构建与发布，不能把缺失许可、摘要不一致或不存在的字体文件降级为运行时警告。
@@ -568,6 +591,7 @@ MVP 没有字体业务 API、上传接口或服务端存储。
 - 四种支持格式、20 MiB 边界与超限拒绝；
 - `SessionFont` 状态转换和旧 `FontFace` 清理；
 - `metadata.json` 字段、字体白名单、文件大小、SHA-256、来源提交和许可证；
+- 全局字体 manifest 的四个唯一 ID、默认项、固定顺序、派生摘要、base 相对路径和确定性；
 - 简体中文翻译键完整性；
 - 相同构建输入产生相同字体资源清单。
 
@@ -602,7 +626,7 @@ MVP 没有字体业务 API、上传接口或服务端存储。
 模块满足以下条件时可进入 MVP 发布候选：
 
 1. 用户无需登录即可编辑纯文本并即时查看八层级；
-2. 四个内置 IBM Plex typeface 的 16 个固定文件通过来源、许可证和校验和验证；
+2. 四个内置 IBM Plex typeface 的 16 个固定文件通过来源、许可证和校验和验证，并生成一致的全局字体 manifest；
 3. 用户可加载一个不超过 20 MiB 的支持格式字体，文件不上传也不持久化；
 4. 字体成功加载后才应用，失败不清除文本、参数和有效字体；
 5. 四项排版参数可独立调整并支持当前层级和全部层级恢复；

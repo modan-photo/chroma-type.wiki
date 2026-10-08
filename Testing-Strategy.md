@@ -133,6 +133,7 @@ flowchart
 - 合法四色调色板、非法颜色、重复 ID、跨数据集引用和缺失许可证；
 - 色值格式、sRGB 色域外颜色、Alpha 输入和 WCAG 阈值边界；
 - 四个内置 IBM Plex typeface、16 个固定 WOFF2、元数据、文件大小和 SHA-256；
+- 由四个 typeface 元数据确定性生成的全局字体 manifest；
 - 支持格式、损坏格式与 20 MiB 边界的虚构本地字体夹具；
 - 简体中文完整资源和有意缺键的失败夹具。
 
@@ -188,6 +189,9 @@ flowchart
 - 每个 typeface 仅登记 normal 400、500、600、700；
 - 16 个固定 WOFF2 的文件白名单、字节数和 SHA-256；
 - 每个 typeface 目录包含未经修改的 SIL OFL 1.1 许可证；
+- `public/generated/fonts/manifest.json` 恰好包含四个唯一 ID、固定默认项和固定顺序；
+- manifest 的名称、许可证、分类、样式和字重与单项元数据一致；
+- manifest 路径兼容应用 base，相同输入产生字节级一致的清单；
 - 不允许从文件名猜测 `post_script_name`、`full_name` 或版权信息；
 - 用户字体格式限制、单文件限制和 20 MiB 边界；
 - `SessionFont` 加载、替换、失败和清理状态；
@@ -397,6 +401,7 @@ axe 扫描使用以下规则标签：
 - 六个 HashRouter 页面可由同一构建产物启动；
 - 调色板运行时产物存在并通过校验；
 - 四个 typeface、16 个 WOFF2、元数据、许可证和校验和完整；
+- 全局字体 manifest 存在、校验通过且没有未经批准的 typeface；
 - 简体中文翻译资源完整；
 - 所有自动化、无障碍、性能和体积门禁成功。
 
@@ -508,4 +513,3 @@ P1/P2 需求在正式进入版本范围时必须扩展本矩阵；当前不得�
 | [Deployment](Deployment) | CI/CD、artifact、生产冒烟与恢复边界 |
 | [Roadmap](Roadmap) | 集成、质量门禁和发布顺序 |
 | [Color Tools Module](Color-Tools-Module) | MVP 外能力及未来测试门禁 |
-

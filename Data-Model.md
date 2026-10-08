@@ -28,7 +28,7 @@ ChromaType 是纯前端静态应用，不存在业务数据库或服务端数据
 - 调色板数据集 manifest、源记录、运行时产物和 P1 导出对象；
 - 对比度计算结果；
 - 排版层级状态和会话字体；
-- 内置 typeface 元数据、字体文件记录、来源提交和校验和清单；
+- 内置 typeface 元数据、字体文件记录、来源提交、校验和及构建生成的全局字体清单；
 - i18n 资源集合；
 - URL 状态、页面内存状态和临时导出资源；
 - 构建期与运行时的数据转换、校验和错误边界。
@@ -48,7 +48,7 @@ ChromaType 是纯前端静态应用，不存在业务数据库或服务端数据
 4. **许可可追溯：** 数据集和 typeface 必须关联来源、版本、许可证与归属信息。
 5. **用户数据不持久化：** 预览文本、本地字体、参数和观察模式不进入持久存储。
 6. **模块隔离：** 调色板对象不得包含字体状态，字体对象不得包含调色板颜色。
-7. **显式版本：** 可发布的调色板结构和 P1 JSON 导出带 `schemaVersion`。
+7. **显式版本：** 可发布的调色板结构、字体全局清单和 P1 JSON 导出带 `schemaVersion`。
 8. **完整精度：** 计算字段保留完整精度，格式化值只用于显示和导出。
 
 ## 3. 数据域总览
@@ -60,6 +60,7 @@ ChromaType 是纯前端静态应用，不存在业务数据库或服务端数据
 | 调色板源数据 | JSON、许可证原文 | 仓库维护者 | 版本控制，构建输入 |
 | 调色板运行时数据 | 生成 JSON | 调色板构建器 | 构建生成，随站点发布 |
 | 内置字体数据 | WOFF2、JSON、许可证、校验和 | 仓库维护者 | 版本控制并随站点发布 |
+| 内置字体全局清单 | 生成 JSON | 字体构建器 | 构建生成，随站点发布 |
 | 翻译资源 | JSON | i18n 模块 | 构建时打包 |
 | URL 状态 | Hash 路径与 P1 查询参数 | Router | 浏览器历史会话 |
 | 页面交互状态 | React 局部状态 | 对应页面 | 页面或当前应用会话 |
@@ -76,12 +77,14 @@ flowchart LR
     Dataset --> Export[PaletteExportV1]
     Generated --> Export
 
-    Typeface[TypefaceMetadata] --> Font[TypefaceFont × 4]
+    Manifest[TypefaceManifest] -->|typefaces × 4| Typeface[TypefaceMetadata]
+    Typeface --> Font[TypefaceFont × 4]
     Typeface --> Origin[TypefaceSource]
     Font --> Checksum[checksums.sha256]
 
     Level[TypographyLevelState × 8] --> Preview[Typography Page State]
     Session[SessionFont 0..1] --> Preview
+    Manifest --> Preview
     Typeface --> Preview
 
     I18n[I18nResourceSet] --> UI[Application UI]
@@ -99,6 +102,7 @@ flowchart LR
 | 调色板 → 对比度结果 | 1 对 6 | 四色生成六个无序颜色对 |
 | Typeface → 字体文件 | MVP 为 1 对 4 | normal 样式的 400、500、600、700 |
 | Typeface → 来源 | 1 对 1 | 固定仓库与完整提交 |
+| 字体全局清单 → Typeface | MVP 为 1 对 4 | 稳定顺序、唯一 ID，默认项必须存在 |
 | 字体预览页 → 层级状态 | 1 对 8 | H1～H6、Body、Caption 各一项 |
 | 字体预览页 → 会话字体 | 1 对 0 或 1 | 新文件替换旧文件 |
 
@@ -294,7 +298,31 @@ Google Fonts 中重复的 `fonts { ... }` 映射为对象数组，重复的 `sub
 | IBM Plex Mono | `@ibm/plex-mono@2.5.0` | `2f9ba1b25957d958db71a849e85d72e3ecfb845a` | 4 |
 | IBM Plex Sans Condensed | `@ibm/plex-sans-condensed@2.0.0` | `bb3ab6404e1881ea286f8742dc839e09057db6dd` | 4 |
 
-### 5.6 `TypefaceChecksumManifest`
+### 5.6 `TypefaceManifest`
+
+`public/generated/fonts/manifest.json` 是构建生成的内置字体集合入口。它不替代单项 `metadata.json`，也不由人工编辑。
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `schemaVersion` | string | 是 | MVP 固定为 `1` |
+| `defaultTypefaceId` | string | 是 | MVP 固定为 `ibm-plex-sans-sc`；必须引用清单内条目 |
+| `typefaces` | `TypefaceManifestEntry[]` | 是 | MVP 恰好四项，按产品显示顺序排列 |
+
+`TypefaceManifestEntry`：
+
+| 字段 | 类型 | 必填 | 约束与含义 |
+| --- | --- | --- | --- |
+| `id` | string | 是 | 稳定、小写、连字符分隔；与 typeface 目录名一致且全局唯一 |
+| `name` | string | 是 | 从单项 `metadata.json.name` 派生 |
+| `metadataPath` | string | 是 | 相对于应用 base，不以 `/` 开头；必须解析到对应元数据 |
+| `license` | string | 是 | 从单项元数据派生 |
+| `category` | string | 是 | 从单项元数据派生 |
+| `styles` | string[] | 是 | 从 `fonts[].style` 去重并稳定排序；MVP 仅为 `normal` |
+| `weights` | number[] | 是 | 从 `fonts[].weight` 去重并升序排列；MVP 为 400、500、600、700 |
+
+清单数组顺序固定为 IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed。构建时间、绝对 URL、本地文件系统路径、用户会话字体和字体二进制不得写入清单。相同输入必须生成字节级一致的 JSON。
+
+### 5.7 `TypefaceChecksumManifest`
 
 `checksums.sha256` 是与 `metadata.json` 分离的 UTF-8、LF 文本文件，每行格式如下，并按文件名字典序排列：
 
@@ -361,9 +389,12 @@ public/fonts/<typeface>/
 ├─ checksums.sha256
 ├─ LICENSE.txt
 └─ <normal 400/500/600/700 WOFF2 files>
+
+public/generated/fonts/
+└─ manifest.json
 ```
 
-四个 typeface 共 16 个文件、16,436,284 字节。文件只按当前预览需要加载，不在字体页面初次进入时并行加载全部资源。
+四个 typeface 共 16 个文件、16,436,284 字节。构建先验证全部单项资源，再生成全局清单。字体页先读取全局清单，字体二进制只按当前预览需要加载，不在首次进入时并行加载全部资源。
 
 ### 7.4 翻译资源
 
@@ -502,6 +533,7 @@ flowchart LR
 | `GeneratedPalette` | 确定性、归属一致、HEX 和派生字段 | 阻止发布 |
 | `TypefaceMetadata` | 必填字段、日期、样式、字重、文件白名单、来源提交 | 阻止构建 |
 | 字体文件 | 文件名、字节数、SHA-256、许可证原文 | 阻止构建 |
+| `TypefaceManifest` | 结构版本、四个唯一 ID、固定顺序、默认项、派生字段、base 相对路径与确定性 | 阻止发布 |
 | `I18nResourceSet` | MVP 命名空间与翻译键完整 | 阻止构建 |
 
 构建报告记录来源、位置、问题和严重级别。错误终止构建；不影响正确性的警告可以继续但必须进入报告。报告的精确 JSON Schema 尚未定义。
@@ -515,6 +547,7 @@ flowchart LR
 | 单条调色板损坏 | 单条记录 | 隔离记录，继续提供其他有效记录 |
 | 路由 ID 与对象归属不一致 | 当前页面 | 视为未找到，不泄露其他来源记录 |
 | 内置字体加载失败 | 当前字体请求 | 保留先前有效字体或回退栈 |
+| 字体全局清单损坏 | 字体预览入口 | 不扫描目录或猜测字体；显示可恢复错误状态 |
 | 本地字体无效 | 当前文件 | 不应用并丢弃失败对象 |
 | Clipboard 被拒绝 | 当前复制操作 | 显示可选择文本；不改变领域数据 |
 
@@ -535,6 +568,7 @@ flowchart LR
 - `DatasetManifest.schemaVersion` 标识数据集结构版本；
 - `GeneratedPalette.schemaVersion` 标识运行时产物版本；
 - `PaletteExportV1.schemaVersion` 固定为字符串 `"1"`；
+- `TypefaceManifest.schemaVersion` 在 MVP 固定为字符串 `"1"`；
 - typeface 元数据以项目 Schema 和构建校验为基线，不自动跟随 Google Fonts 模型变化；
 - 结构版本的兼容与迁移规则尚未定义，见 `DATA-ISSUE-003`。
 
@@ -552,6 +586,7 @@ flowchart LR
 - 每个调色板数据集独立保存来源版本、链接、许可证和归属；
 - 复制与导出绑定当前数据集上下文，不合并不同来源；
 - 每个内置 typeface 保存 `metadata.json`、SIL OFL 1.1 原文和校验和清单；
+- 全局字体清单由上述单项资源派生，不重复人工维护来源或许可证事实；
 - 来源或许可证缺失属于构建阻断错误，不以空字符串发布。
 
 ## 12. 待处理事项
@@ -609,4 +644,5 @@ flowchart LR
 | 运行时产物 | 构建校验和转换后供浏览器只读的数据 |
 | Schema | 用于验证 JSON 字段、类型和结构的规范 |
 | Typeface | 字体家族级资源及其字体文件和元数据 |
+| Typeface Manifest | 构建生成的内置字体集合索引，用于运行时发现、排序和按需加载 |
 | FontFaceSet | 浏览器文档中的已注册字体集合，即 `document.fonts` |

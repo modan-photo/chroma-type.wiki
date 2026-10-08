@@ -2,9 +2,9 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 1.1 |
+| 版本 | 1.2 |
 | 状态 | Draft |
-| 日期 | 2026-10-07 |
+| 日期 | 2026-10-08 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
 | 关联功能设计 | [Feature Design](Feature-Design) |
 | 目标版本 | v0.1 MVP，兼顾后续扩展 |
@@ -41,6 +41,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | 2026-10-07 | 0.9 | 确认目标设备、Slow 4G 网络基线、性能预算和 IBM Plex Sans SC 延迟加载规则并关闭 ISSUE-006 | TBD |
 | 2026-10-07 | 1.0 | 确认 Playwright、axe-core、Lighthouse CI 和人工无障碍检查组成的浏览器验收方案并关闭 ISSUE-007 | TBD |
 | 2026-10-07 | 1.1 | 固定应用、测试及工具链兼容版本和 npm 锁定策略并关闭 ISSUE-008 | TBD |
+| 2026-10-08 | 1.2 | 增加由各 typeface 元数据生成的全局字体 `manifest.json`，作为运行时字体目录入口 | TBD |
 
 ## 2. 概述
 
@@ -97,7 +98,7 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | `PR-PAL-004` | 5.2.2.2 色彩计算组件；6.4 数据转换 | HEX、RGB、HSL、OKLCH 格式化 |
 | `PR-PAL-005` | 5.2.2.1 调色板仓储与查询；6.2 临时数据 | P1 搜索、筛选、排序和 URL 状态 |
 | `PR-TYP-001` | 5.2.3.2 排版预览状态组件；7.3.3 字体预览 | 会话文本和三个预设 |
-| `PR-TYP-002` | 5.2.3.1 字体目录与会话字体组件；8.3 文件与字体接口 | 内置字体、20 MiB 本地字体和回退 |
+| `PR-TYP-002` | 4.8～4.10 字体数据结构；5.2.3.1 字体目录与会话字体组件；8.3 文件与字体接口 | 全局目录、内置字体、20 MiB 本地字体和回退 |
 | `PR-TYP-003` | 5.2.3.2 排版预览状态组件；4.6 排版层级 | 参数范围、步长和恢复默认值 |
 | `PR-TYP-004` | 5.2.3.2 排版预览状态组件；7.3.3 字体预览 | 八个语义层级 |
 | `PR-TYP-006` | 5.2.3.2 排版预览状态组件 | 固定浅色/深色观察模式 |
@@ -122,7 +123,9 @@ flowchart LR
     subgraph Build[构建与发布边界]
         Sources[固定版本调色板源数据] --> Compiler[校验与编译]
         Schemas[JSON Schema 与业务规则] --> Compiler
-        Fonts[开放字体与许可证] --> Bundle[Vite 构建]
+        Fonts[开放字体、元数据与许可证] --> FontBuild[校验并生成字体 manifest]
+        Schemas --> FontBuild
+        FontBuild --> Bundle[Vite 构建]
         I18n[zh-CN 翻译资源] --> Bundle
         Compiler --> Generated[按来源隔离的运行时 JSON]
         Generated --> Bundle
@@ -214,7 +217,7 @@ flowchart LR
 > 页面或功能组件拥有自身会话状态；需要刷新或分享恢复的调色板查询条件写入 URL。MVP 不引入跨域全局业务 Store。
 
 > **DD-008 — 打包字体按 typeface 保存结构化元数据。**  
-> 每个随应用发布的 typeface 使用一个 JSON 文档记录字族、设计者、许可证、分类、加入日期、字体文件、字符子集和固定来源提交。字段设计来源于 Google Fonts 字体目录使用的 `METADATA.pb` 元数据模型；ChromaType 将其中采用的 Protocol Buffer 表达转换为标准 JSON，`fonts` 与 `subsets` 分别使用 JSON 数组，不增加未经确认的字段。
+> 每个随应用发布的 typeface 使用一个 `metadata.json` 记录字族、设计者、许可证、分类、加入日期、字体文件、字符子集和固定来源提交。字段设计来源于 Google Fonts 字体目录使用的 `METADATA.pb` 元数据模型；ChromaType 将其中采用的 Protocol Buffer 表达转换为标准 JSON，`fonts` 与 `subsets` 分别使用 JSON 数组，不增加未经确认的字段。构建在全部单项元数据、许可证、文件和校验和通过后，生成 `public/generated/fonts/manifest.json`，作为运行时发现所有内置 typeface 的唯一集合入口；该清单不得人工维护。
 
 > **DD-009 — 使用 Color.js 作为色彩计算实现。**
 >
@@ -265,7 +268,10 @@ chroma-type/
 │  │  ├─ checksums.sha256
 │  │  ├─ LICENSE.txt
 │  │  └─ <font files>
-│  └─ generated/palettes/
+│  └─ generated/
+│     ├─ palettes/
+│     └─ fonts/
+│        └─ manifest.json
 ├─ src/
 │  ├─ app/
 │  │  ├─ App.tsx
@@ -488,7 +494,51 @@ chroma-type/
 
 构建只接受 `metadata.json` 中声明且同时存在于校验清单的字体文件。缺少条目、存在未声明文件、摘要不匹配或文件名不一致均为构建错误。
 
-### 4.10 `I18nResourceSet`
+### 4.10 `TypefaceManifest`
+
+构建为全部内置字体生成 `public/generated/fonts/manifest.json`。单项 `metadata.json` 是字体事实来源；全局清单只保存运行时发现、排序和按需加载需要的派生摘要，不得成为第二份人工维护的元数据。
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `schemaVersion` | string | 清单结构版本；MVP 固定为 `1` |
+| `defaultTypefaceId` | string | 默认 typeface；MVP 固定为 `ibm-plex-sans-sc`，必须引用 `typefaces` 中一项 |
+| `typefaces` | `TypefaceManifestEntry[]` | 按产品显示顺序排列；MVP 恰好四项且 `id` 唯一 |
+
+`TypefaceManifestEntry`：
+
+| 字段 | 类型 | 约束与含义 |
+| --- | --- | --- |
+| `id` | string | 稳定、小写、连字符分隔的 typeface 标识；与目录名一致 |
+| `name` | string | 从对应 `metadata.json.name` 派生 |
+| `metadataPath` | string | 相对于应用 `base` 的元数据路径，不以 `/` 开头 |
+| `license` | string | 从对应 `metadata.json.license` 派生 |
+| `category` | string | 从对应 `metadata.json.category` 派生 |
+| `styles` | string[] | 对 `metadata.json.fonts[].style` 去重并稳定排序；MVP 为 `["normal"]` |
+| `weights` | number[] | 对 `metadata.json.fonts[].weight` 去重并升序排列；MVP 为 `[400, 500, 600, 700]` |
+
+MVP 示例：
+
+```json
+{
+  "schemaVersion": "1",
+  "defaultTypefaceId": "ibm-plex-sans-sc",
+  "typefaces": [
+    {
+      "id": "ibm-plex-sans-sc",
+      "name": "IBM Plex Sans SC",
+      "metadataPath": "fonts/ibm-plex-sans-sc/metadata.json",
+      "license": "OFL",
+      "category": "SANS_SERIF",
+      "styles": ["normal"],
+      "weights": [400, 500, 600, 700]
+    }
+  ]
+}
+```
+
+示例只展示单个条目的结构；实际 MVP 清单必须按 IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed 的顺序包含四项。构建时间、绝对 URL、本地文件系统路径、字体二进制内容和用户会话字体不得写入清单。相同输入与锁定依赖必须生成字节级一致的清单。
+
+### 4.11 `I18nResourceSet`
 
 | 字段 | 类型 | 约束与含义 |
 | --- | --- | --- |
@@ -592,7 +642,8 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 ##### 5.2.3.1 字体目录与会话字体组件
 
 **内置字体：** IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed；静态字重 400、500、600、700；WOFF2；SIL OFL 1.1。  
-**内置字体元数据：** 启动或进入字体预览时读取各 typeface 的 `metadata.json`，据此生成可选字体、字重、样式、来源和许可信息；JSON 中列出的 `filename` 必须与打包文件一一对应。  
+**内置字体目录：** 进入字体预览时先读取 `public/generated/fonts/manifest.json`，据此生成稳定排序的 typeface 选项并确定默认字体；需要展示完整来源、版权或文件信息时，再按 `metadataPath` 读取对应 `metadata.json`。单项 JSON 中列出的 `filename` 必须与打包文件一一对应。
+
 **会话字体输入：** 一个 `.woff2`、`.woff`、`.ttf` 或 `.otf` 文件，最大 20 MiB。  
 **处理：** 先检查扩展名与大小，再读取 `ArrayBuffer` 并创建 `FontFace`；加载成功后加入 `document.fonts`。选择新文件时移除旧 `FontFace` 并释放引用。  
 **失败行为：** 保持当前内置字体或回退栈，显示错误，不清空其他预览状态。
@@ -626,14 +677,14 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 
 **职责：** 在合并与发布前执行静态检查、单元测试、组件测试、生产构建和部署。  
 **需求：** 非功能需求、MVP 发布验收。  
-**目标流水线：** `npm ci` → lint → i18n 校验 → 调色板编译 → 单元/组件测试 → 应用构建 → Playwright/axe 浏览器验收 → Lighthouse CI → Pages artifact → deploy。任一步失败均不得发布新产物。
+**目标流水线：** `npm ci` → lint → i18n 校验 → 调色板编译 → 字体校验与全局 manifest 生成 → 单元/组件测试 → 应用构建 → Playwright/axe 浏览器验收 → Lighthouse CI → Pages artifact → deploy。任一步失败均不得发布新产物。
 
 ### 5.3 测试设计
 
 | 测试层级 | 覆盖内容 | 目标工具 |
 | --- | --- | --- |
 | 单元测试 | 色值格式化、对比度、OKLCH 分类、排序稳定性、CSS/JSON/Tailwind v4 序列化、参数钳制 | Vitest |
-| Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、字体白名单/SHA-256、确定性输出 | Vitest + 构建脚本 |
+| Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、字体白名单/SHA-256、全局字体 manifest、确定性输出 | Vitest + 构建脚本 |
 | 组件测试 | 数据集选择、复制降级、字体错误、参数恢复、i18n 缺失键、键盘操作 | Testing Library |
 | 路由测试 | 六个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
 | 浏览器验收 | 320px、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace、键盘流程 | Playwright Test + 人工审查 |
@@ -686,6 +737,8 @@ Lighthouse CI 使用第 9.1 节的五个路由、五次采样、Slow 4G、4 倍 
 #### 6.1.3 字体资源与元数据
 
 内置字体文件、许可证和 typeface 元数据随构建产物发布。每个 typeface 的 `metadata.json` 使用第 4.8 节结构；四个 typeface 的 `date_added` 固定为 `2026-10-07`、`license` 固定为 `OFL`，`fonts` 只登记 normal 样式的 400、500、600 和 700。`post_script_name`、`full_name`、`copyright` 与 `subsets` 必须从所固定的上游文件及官方资料抄录，不得由文件名猜测。
+
+全部单项资源通过校验后，构建按第 4.10 节生成 `public/generated/fonts/manifest.json`。清单中的名称、许可证、分类、样式和字重必须从单项元数据派生；`metadataPath` 必须在 `/chroma-type/` base 下解析到实际文件；任何目录、元数据、许可证、校验和或字体文件错误都必须阻止清单生成。应用不得通过扫描目录发现字体，也不得维护另一份手写 TypeScript 字体数组。
 
 固定来源：
 

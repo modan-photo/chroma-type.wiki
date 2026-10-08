@@ -391,7 +391,7 @@ IBM Plex Sans SC 的单个 WOFF2 文件约为 3.8～4.0 MiB。字体按当前预
 
 ### 如何新增内置字体？
 
-MVP 清单已经固定为四个 IBM Plex typeface，不应直接扩大。未来调整必须同步更新需求、字体清单、许可证审查、`metadata.json`、`checksums.sha256`、文件白名单、性能预算和测试。
+MVP 清单已经固定为四个 IBM Plex typeface，不应直接扩大。未来调整必须同步更新需求、许可证审查、单项 `metadata.json`、`checksums.sha256`、文件白名单、性能预算和测试，并在全部校验通过后重新生成 `public/generated/fonts/manifest.json`。全局 manifest 是运行时集合入口，不应手工编辑。
 
 ### 字体元数据为什么像 Google Fonts？
 

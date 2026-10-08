@@ -211,6 +211,7 @@ HashRouter 避免 GitHub Pages 为客户端深层路径配置服务器回退。�
 - Vite 生成的 HTML、JavaScript 和 CSS；
 - `public/generated/palettes/` 的数据集索引和来源隔离 JSON；
 - `public/fonts/<typeface>/` 的字体、元数据、许可证和校验和；
+- `public/generated/fonts/manifest.json` 的全局字体目录；
 - 构建打包的 `zh-CN` 翻译资源；
 - 应用图标和其他必要静态资源。
 
@@ -226,6 +227,7 @@ HashRouter 避免 GitHub Pages 为客户端深层路径配置服务器回退。�
 | 调色板源数据 | `data/palettes/<datasetId>/` | JSON Schema 与业务规则 |
 | 数据 Schema | `schemas/` | 测试夹具与构建器使用 |
 | IBM Plex 字体 | `public/fonts/<typeface>/` | 白名单、字节数、SHA-256、许可证、来源提交 |
+| 字体全局清单 | 各 typeface 的已校验 `metadata.json` | 四个唯一 ID、默认项、顺序、派生摘要、base 相对路径、确定性 |
 | 翻译资源 | `src/i18n/locales/zh-CN/` | 四个命名空间与键完整性 |
 | 依赖锁定 | `package.json`、`package-lock.json` | Node/npm 与精确直接依赖 |
 
@@ -234,6 +236,7 @@ HashRouter 避免 GitHub Pages 为客户端深层路径配置服务器回退。�
 | 产物 | 位置或形式 | 用途 |
 | --- | --- | --- |
 | 调色板运行时数据 | `public/generated/palettes/` | 浏览器只读数据 |
+| 字体运行时清单 | `public/generated/fonts/manifest.json` | 内置字体发现、排序与按需加载入口 |
 | 调色板诊断报告 | JSON + 终端摘要 | 构建审查与 CI artifact |
 | 生产站点 | `dist/` | 唯一 Pages 发布内容 |
 | 单元／组件测试结果 | CI 输出／artifact | 质量门禁与诊断 |
@@ -269,6 +272,7 @@ npm ci
 → lint
 → i18n 校验
 → 调色板编译与 Schema/业务校验
+→ 字体校验与全局 manifest 生成
 → 单元与组件测试
 → Vite 生产构建
 → Playwright 浏览器／路由／键盘测试
@@ -289,7 +293,7 @@ npm ci
 | lint | 无阻断 lint 错误 | 停止 |
 | i18n | MVP 翻译键完整 | 停止 |
 | 调色板编译 | Schema、业务规则和许可证校验通过 | 停止，不保留无效产物 |
-| 字体校验 | 元数据、白名单、字节数、SHA-256、许可证通过 | 停止 |
+| 字体校验与清单生成 | 元数据、白名单、字节数、SHA-256、许可证通过，并生成一致的全局 manifest | 停止 |
 | 单元／组件测试 | 全部测试通过 | 停止 |
 | Vite 构建 | 类型检查和生产构建成功 | 停止 |
 | Playwright | 规定项目与核心流程通过 | 停止并保存失败资料 |
@@ -446,6 +450,7 @@ LCP、CLS、TBT 与资源体积由 Lighthouse CI 直接断言；INP 和具体交
 - 六个 HashRouter 页面可由构建产物启动；
 - 调色板运行时产物存在且通过校验；
 - 四个 typeface 的元数据、许可证、校验和和 16 个固定 WOFF2 完整；
+- 全局字体 manifest 已由已校验元数据生成，默认项、四个条目、顺序和路径正确；
 - 简体中文翻译资源完整；
 - 测试、无障碍、性能和体积门禁全部成功。
 
@@ -471,8 +476,9 @@ LCP、CLS、TBT 与资源体积由 Lighthouse CI 直接断言；INP 和具体交
 4. 一个有效数据集列表和调色板详情可通过 hash 导航并刷新；
 5. 调色板 JSON 只按当前来源加载；
 6. 默认字体预览可用，字体资源路径正确；
-7. 页面无阻断控制台异常；
-8. 未知 hash 显示应用内未找到状态，而不是空白页。
+7. 全局字体 manifest 可加载，只包含四个内置 typeface，且未触发全部 16 个字体文件下载；
+8. 页面无阻断控制台异常；
+9. 未知 hash 显示应用内未找到状态，而不是空白页。
 
 用于冒烟的具体 `datasetId` 和 `paletteId` 依赖 `ISSUE-003` 的首发内容清单，在关闭该事项后固定为测试夹具。
 

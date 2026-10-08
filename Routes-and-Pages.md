@@ -281,7 +281,7 @@ AppShell
 | --- | --- |
 | 路径 | `#/typography` |
 | 目的 | 独立预览内置开放字体或当前会话字体 |
-| 数据依赖 | typeface 元数据、当前选择的字体文件、中文翻译资源 |
+| 数据依赖 | 全局字体 manifest、typeface 元数据、当前选择的字体文件、中文翻译资源 |
 | 初始状态 | 默认中文文本、默认内置字体、八个默认层级、浅色观察模式 |
 | 主要操作 | 编辑文本、选择字体、调整当前层级参数 |
 | 次要操作 | 加载本地字体、切换观察模式、恢复默认值 |
@@ -490,4 +490,3 @@ MVP 不注册以下路由或占位页面：
 | [Information Architecture](Information-Architecture) | 页面树、导航、内容归属和状态边界 |
 | [Feature Design](Feature-Design) | 页面流程、输入输出、异常和响应式布局 |
 | [Software Design](Software-Design) | HashRouter、数据接口、视觉系统、性能和测试设计 |
-
