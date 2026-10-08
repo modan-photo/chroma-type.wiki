@@ -2,9 +2,9 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.1 |
+| 版本 | 0.2 |
 | 状态 | Draft |
-| 日期 | 2026-10-07 |
+| 日期 | 2026-10-08 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
 | 关联软件设计 | [Software Design](Software-Design) |
 | 调色板模块 | [Palette Module](Palette-Module) |
@@ -77,8 +77,8 @@ flowchart LR
     Dataset --> Export[PaletteExportV1]
     Generated --> Export
 
-    Manifest[TypefaceManifest] -->|typefaces × 4| Typeface[TypefaceMetadata]
-    Typeface --> Font[TypefaceFont × 4]
+    Manifest[TypefaceManifest] -->|typefaces 1..N| Typeface[TypefaceMetadata]
+    Typeface --> Font[TypefaceFont 1..9]
     Typeface --> Origin[TypefaceSource]
     Font --> Checksum[checksums.sha256]
 
@@ -100,9 +100,9 @@ flowchart LR
 | 数据集 → `paletteIndex` | 1 对 1 | 索引包含该数据集调色板 ID 的稳定顺序 |
 | 调色板 → 颜色 | 1 对 4 | 恰好四个不透明颜色，顺序不可变 |
 | 调色板 → 对比度结果 | 1 对 6 | 四色生成六个无序颜色对 |
-| Typeface → 字体文件 | MVP 为 1 对 4 | normal 样式的 400、500、600、700 |
+| Typeface → 字体文件 | 1 对 1..9 | normal 样式；字重从 100～900 常见百位值中选择且不重复 |
 | Typeface → 来源 | 1 对 1 | 固定仓库与完整提交 |
-| 字体全局清单 → Typeface | MVP 为 1 对 4 | 稳定顺序、唯一 ID，默认项必须存在 |
+| 字体全局清单 → Typeface | 1 对 1..N | 稳定顺序、唯一 ID，默认项必须存在 |
 | 字体预览页 → 层级状态 | 1 对 8 | H1～H6、Body、Caption 各一项 |
 | 字体预览页 → 会话字体 | 1 对 0 或 1 | 新文件替换旧文件 |
 
@@ -212,7 +212,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `level` | string | 是 | `h1`～`h6`、`body`、`caption` |
 | `fontSizePx` | number | 是 | 10～160，步长 1 |
-| `fontWeight` | number | 是 | 400、500、600、700 |
+| `fontWeight` | number | 是 | 100、200、300、400、500、600、700、800、900；统一使用预设值，不受当前字体实际文件档位限制 |
 | `lineHeight` | number | 是 | 1.00～2.00，步长 0.05 |
 | `letterSpacingEm` | number | 是 | -0.10～0.20，步长 0.01 |
 
@@ -229,7 +229,7 @@ flowchart LR
 | `body` | 18 | 400 | 1.60 | 0 |
 | `caption` | 14 | 400 | 1.40 | 0.01 |
 
-控件值在进入状态前钳制到有效范围。数值状态不包含 `px`、`em` 等显示字符串。
+表中 400/600 是语义层级的预设默认值。初始化或切换字体时保持这些值，不因当前字体缺少对应文件而改写状态；浏览器按照 CSS 字体匹配规则完成实际渲染。控件值在进入状态前钳制到有效范围。数值状态不包含 `px`、`em` 等显示字符串。
 
 ### 5.2 `SessionFont`
 
@@ -253,16 +253,18 @@ flowchart LR
 
 ### 5.3 `TypefaceMetadata`
 
-每个随应用打包的 typeface 使用一个 `metadata.json`。字段设计来源于 Google Fonts 的字体元数据说明及 `METADATA.pb` 模型，但 ChromaType 使用标准 JSON 并以自身 Schema 和构建校验为实现基线。
+每个随应用打包的 typeface 使用一个 `metadata.json`。核心字段设计来源于 Google Fonts 的字体元数据说明及 `METADATA.pb` 模型，但 ChromaType 使用标准 JSON 并以自身 Schema 和构建校验为实现基线；可选 `family`、`type` 是为字体卡片页脚增加的项目扩展。
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
 | `name` | string | 是 | typeface 名称 |
+| `family` | string | 否 | 卡片页脚的上层字族，如 `IBM Plex` |
+| `type` | string | 否 | 卡片页脚的字型，如 `sans`、`serif`、`mono` 或 `sans condensed` |
 | `designer` | string | 是 | 设计者或设计团队 |
-| `license` | string | 是 | 项目登记的许可证代码；MVP IBM Plex 固定为 `OFL` |
+| `license` | string | 是 | 项目登记的开放许可证代码；须与同目录许可证文本一致 |
 | `category` | string | 是 | 大写字体分类代码 |
-| `date_added` | string | 是 | `YYYY-MM-DD`；MVP 固定为 `2026-10-07` |
-| `fonts` | `TypefaceFont[]` | 是 | 不得为空；MVP 每个 typeface 恰好四项 |
+| `date_added` | string | 是 | `YYYY-MM-DD`；记录该 typeface 加入项目的日期 |
+| `fonts` | `TypefaceFont[]` | 是 | 不得为空；每个实际打包文件对应一项 |
 | `subsets` | string[] | 是 | 字符子集 |
 | `source` | `TypefaceSource` | 是 | 固定来源仓库和提交 |
 
@@ -274,7 +276,7 @@ Google Fonts 中重复的 `fonts { ... }` 映射为对象数组，重复的 `sub
 | --- | --- | --- | --- |
 | `name` | string | 是 | 字体家族名称 |
 | `style` | string | 是 | MVP 固定为 `normal` |
-| `weight` | number | 是 | 400、500、600 或 700 |
+| `weight` | number | 是 | 100、200、300、400、500、600、700、800 或 900；同一 typeface 内唯一 |
 | `filename` | string | 是 | 必须解析到同目录实际字体文件 |
 | `post_script_name` | string | 是 | 上游字体的 PostScript 名称 |
 | `full_name` | string | 是 | 上游字体完整名称 |
@@ -286,12 +288,12 @@ Google Fonts 中重复的 `fonts { ... }` 映射为对象数组，重复的 `sub
 
 | 字段 | 类型 | 必填 | 约束与含义 |
 | --- | --- | --- | --- |
-| `repository_url` | string | 是 | MVP 固定为 `https://github.com/IBM/plex` |
+| `repository_url` | string | 是 | 该字体的固定上游来源仓库 URL |
 | `commit` | string | 是 | 构建所依据的完整提交哈希 |
 
-固定来源：
+已验证的 IBM Plex 初始基线：
 
-| Typeface | 包版本 | `commit` | 文件数 |
+| Typeface | 包版本 | `commit` | 已验证文件数 |
 | --- | --- | --- | ---: |
 | IBM Plex Sans SC | `@ibm/plex-sans-sc@1.1.0` | `222657a016f31e6d913ede88520de7dec84dc81b` | 4 |
 | IBM Plex Serif | `@ibm/plex-serif@2.0.0` | `434af578549afcfdabd281f386e0ff7314fd20b0` | 4 |
@@ -306,7 +308,7 @@ Google Fonts 中重复的 `fonts { ... }` 映射为对象数组，重复的 `sub
 | --- | --- | --- | --- |
 | `schemaVersion` | string | 是 | MVP 固定为 `1` |
 | `defaultTypefaceId` | string | 是 | MVP 固定为 `ibm-plex-sans-sc`；必须引用清单内条目 |
-| `typefaces` | `TypefaceManifestEntry[]` | 是 | MVP 恰好四项，按产品显示顺序排列 |
+| `typefaces` | `TypefaceManifestEntry[]` | 是 | 至少一项，按产品显示顺序排列 |
 
 `TypefaceManifestEntry`：
 
@@ -314,13 +316,15 @@ Google Fonts 中重复的 `fonts { ... }` 映射为对象数组，重复的 `sub
 | --- | --- | --- | --- |
 | `id` | string | 是 | 稳定、小写、连字符分隔；与 typeface 目录名一致且全局唯一 |
 | `name` | string | 是 | 从单项 `metadata.json.name` 派生 |
+| `family` | string | 否 | 从单项 `metadata.json.family` 派生；缺失时省略 |
+| `type` | string | 否 | 从单项 `metadata.json.type` 派生；缺失时省略 |
 | `metadataPath` | string | 是 | 相对于应用 base，不以 `/` 开头；必须解析到对应元数据 |
 | `license` | string | 是 | 从单项元数据派生 |
 | `category` | string | 是 | 从单项元数据派生 |
 | `styles` | string[] | 是 | 从 `fonts[].style` 去重并稳定排序；MVP 仅为 `normal` |
-| `weights` | number[] | 是 | 从 `fonts[].weight` 去重并升序排列；MVP 为 400、500、600、700 |
+| `weights` | number[] | 是 | 从 `fonts[].weight` 去重并升序排列；值限于 100、200、300、400、500、600、700、800、900 |
 
-清单数组顺序固定为 IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed。构建时间、绝对 URL、本地文件系统路径、用户会话字体和字体二进制不得写入清单。相同输入必须生成字节级一致的 JSON。
+IBM Plex Sans SC 固定为默认项；其余首发字体与显示顺序由 `FONT-ISSUE-001` 固定。构建时间、绝对 URL、本地文件系统路径、用户会话字体和字体二进制不得写入清单。相同输入必须生成字节级一致的 JSON。
 
 ### 5.7 `TypefaceChecksumManifest`
 
@@ -330,7 +334,7 @@ Google Fonts 中重复的 `fonts { ... }` 映射为对象数组，重复的 `sub
 <64 位小写 SHA-256>  <filename>
 ```
 
-构建只接受 `metadata.json` 已声明且同时存在于校验清单的字体文件。缺少条目、未声明文件、摘要不匹配或文件名不一致均为构建错误。16 个文件的精确文件名、字节数和 SHA-256 以 Software Design 第 6.1.3 节为准。
+构建只接受 `metadata.json` 已声明且同时存在于校验清单的字体文件。缺少条目、未声明文件、摘要不匹配或文件名不一致均为构建错误。现有四个 IBM Plex typeface 的 16 个 400/500/600/700 文件是已验证基线；完整首发目录及每项精确数据由 `FONT-ISSUE-001` 固定。
 
 ## 6. 国际化数据字典
 
@@ -388,13 +392,13 @@ public/fonts/<typeface>/
 ├─ metadata.json
 ├─ checksums.sha256
 ├─ LICENSE.txt
-└─ <normal 400/500/600/700 WOFF2 files>
+└─ <one or more normal WOFF2 files at common weights>
 
 public/generated/fonts/
 └─ manifest.json
 ```
 
-四个 typeface 共 16 个文件、16,436,284 字节。构建先验证全部单项资源，再生成全局清单。字体页先读取全局清单，字体二进制只按当前预览需要加载，不在首次进入时并行加载全部资源。
+完整首发目录与资源总量在 `FONT-ISSUE-001` 关闭后固定。构建先验证全部单项资源，再生成全局清单。字体目录只按可见卡片以预设 400 触发所需字体资源；字体详情以九个预设值渲染，并只加载浏览器为当前 typeface 匹配到的实际字体文件，不在首次进入时并行加载其他 typeface 的全部资源。
 
 ### 7.4 翻译资源
 
@@ -418,12 +422,13 @@ src/i18n/locales/zh-CN/
 | --- | --- | --- | --- | --- |
 | 活动数据集 | Hash 路径 | 是 | 恢复 | 调色板 |
 | 活动调色板 | Hash 路径 | 是 | 恢复 | 调色板 |
+| 当前内置字体 | Hash 路径 | 是 | 恢复 | 字体 |
 | P1 搜索／筛选／排序 | 查询参数 | 是 | 恢复 | 调色板 |
 | 列表批次与滚动位置 | 页面内存 | 否 | 清除 | 调色板 |
 | 色值显示格式 | 页面内存 | 否 | 清除 | 调色板 |
 | 预览文本与当前预设 | 页面内存 | 否 | 清除 | 字体 |
 | 八层级参数 | 页面内存 | 否 | 清除 | 字体 |
-| 当前内置字体 | 页面内存 | 否 | 清除 | 字体 |
+| 当前字重与字号 | 页面内存 | 否 | 清除 | 字体 |
 | 会话字体 | 页面内存与 `FontFaceSet` | 否 | 清除 | 字体 |
 | 观察模式 | 页面内存 | 否 | 清除 | 字体 |
 | 复制与错误反馈 | 组件状态 | 否 | 清除 | 当前操作 |
@@ -434,6 +439,7 @@ src/i18n/locales/zh-CN/
 | --- | --- | --- |
 | 活动数据集 | 路径参数 | `#/palettes/:datasetId` |
 | 活动调色板 | 路径参数 | `#/palettes/:datasetId/:paletteId` |
+| 当前内置字体 | 路径参数 | `#/typography/:typefaceId` |
 | P1 查询条件 | 查询参数 | 精确参数名 `TBD` |
 
 路由状态不得携带字体文件、预览文本或排版参数，也不得在调色板与字体模块之间复制业务状态。
@@ -585,7 +591,7 @@ flowchart LR
 
 - 每个调色板数据集独立保存来源版本、链接、许可证和归属；
 - 复制与导出绑定当前数据集上下文，不合并不同来源；
-- 每个内置 typeface 保存 `metadata.json`、SIL OFL 1.1 原文和校验和清单；
+- 每个内置 typeface 保存 `metadata.json`、与其授权一致的开放许可证原文和校验和清单；
 - 全局字体清单由上述单项资源派生，不重复人工维护来源或许可证事实；
 - 来源或许可证缺失属于构建阻断错误，不以空字符串发布。
 
@@ -599,6 +605,8 @@ flowchart LR
 | `DATA-ISSUE-003` | 定义 `schemaVersion` 的升级、兼容和迁移策略 | 数据演进与回退 | 稳定版前确认 |
 | `DATA-ISSUE-004` | 明确标签展示原文与归一化检索值的字段表示，避免构建后丢失来源写法 | 标签展示、搜索与 Schema | P1 前确认 |
 | `PAL-ISSUE-001` | 固定整组复制色值的文本分隔符 | 剪贴板序列化测试 | 待确认 |
+| `FONT-ISSUE-001` | 确定完整首发内置字体清单，并固定每项的来源版本、开放许可证、实际字重、文件名、字节数、SHA-256 与合计体积 | 字体构建白名单与发布门禁 | 待处理 |
+| `FONT-ISSUE-002` | 固定字体详情九个预设字重渲染所需资源的渐进加载性能预算 | 性能测试与加载状态 | 待处理 |
 
 上述 `DATA-ISSUE-002`、`DATA-ISSUE-003` 和 `DATA-ISSUE-004` 不阻塞当前 MVP 功能，但启用对应 P1 能力或承诺稳定格式前必须关闭。
 
@@ -615,6 +623,7 @@ flowchart LR
 | `PR-TYP-002` | 5.2～5.6、7.3、8.3、9.5 | 内置字体、会话字体、来源与生命周期 |
 | `PR-TYP-003` | 5.1、8.1、10 | 排版参数范围、默认值和钳制 |
 | `PR-TYP-004` | 5.1 | 八层级结构 |
+| `PR-TYP-005` | 5.3～5.7、7.3、8 | 字体详情、预设字重、目录字段及路由状态 |
 | `PR-TYP-006` | 8.1、10.3 | 观察模式为独立临时状态 |
 | `PR-A11Y-001` | 4.5 | 六个对比度结果与阈值 |
 | `PR-EXP-001` | 9.4 | CSS Variables 映射 |

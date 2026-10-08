@@ -2,9 +2,9 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.1 |
+| 版本 | 0.2 |
 | 状态 | Draft |
-| 日期 | 2026-10-07 |
+| 日期 | 2026-10-08 |
 | 范围 | v0.1 MVP 测试、质量门禁与发布验收 |
 | 需求基线 | [Product Requirements](Product-Requirements) |
 | 技术基线 | [Software Design](Software-Design) |
@@ -22,7 +22,7 @@
 
 v0.1 必须覆盖：
 
-- 六个 HashRouter 页面和应用内未找到状态；
+- 七个 HashRouter 页面和应用内未找到状态；
 - 调色板数据集选择、来源隔离、列表、详情、格式切换、复制、对比度和 CSS Variables；
 - 字体预览文本、内置字体、会话字体、排版参数、八个层级、观察模式和恢复；
 - 简体中文 i18n 资源完整性；
@@ -88,7 +88,7 @@ flowchart
 | 单元测试 | 纯函数、格式化、计算、钳制、序列化 | `vitest@5.0.3` | 是 |
 | Schema／构建测试 | 源数据、许可证、字体清单、确定性输出 | Vitest + 构建脚本 | 是 |
 | 组件测试 | 用户操作、状态、反馈、降级和语义 | Testing Library + jsdom | 是 |
-| 路由测试 | 六个 Hash 路由、参数、刷新和未找到状态 | React Router 测试环境 | 是 |
+| 路由测试 | 七个 Hash 路由、参数、刷新和未找到状态 | React Router 测试环境 | 是 |
 | 浏览器测试 | 跨浏览器核心流程、真实浏览器 API、响应式 | `@playwright/test@1.63.0` | 是 |
 | 自动无障碍 | WCAG 2.2 A/AA 可检测规则 | `@axe-core/playwright@4.13.0` | 是 |
 | 视觉回归 | 固定环境下的布局、状态与主题 | Playwright Chromium 截图 | 是；基线变更需审查 |
@@ -132,8 +132,8 @@ flowchart
 - 有效数据集、空数据集、损坏 manifest 和损坏单条调色板；
 - 合法四色调色板、非法颜色、重复 ID、跨数据集引用和缺失许可证；
 - 色值格式、sRGB 色域外颜色、Alpha 输入和 WCAG 阈值边界；
-- 四个内置 IBM Plex typeface、16 个固定 WOFF2、元数据、文件大小和 SHA-256；
-- 由四个 typeface 元数据确定性生成的全局字体 manifest；
+- 首发目录中多个内置 typeface、不同可用字重组合、元数据、文件大小和 SHA-256；
+- 由全部已批准 typeface 元数据确定性生成的全局字体 manifest；
 - 支持格式、损坏格式与 20 MiB 边界的虚构本地字体夹具；
 - 简体中文完整资源和有意缺键的失败夹具。
 
@@ -185,11 +185,11 @@ flowchart
 
 至少覆盖：
 
-- 四个 typeface 的 `metadata.json` 字段、日期、许可证、来源仓库和来源提交；
-- 每个 typeface 仅登记 normal 400、500、600、700；
-- 16 个固定 WOFF2 的文件白名单、字节数和 SHA-256；
-- 每个 typeface 目录包含未经修改的 SIL OFL 1.1 许可证；
-- `public/generated/fonts/manifest.json` 恰好包含四个唯一 ID、固定默认项和固定顺序；
+- 每个首发 typeface 的 `metadata.json` 字段、日期、许可证、来源仓库和来源提交；
+- 每个 typeface 至少登记一个 normal WOFF2，字重限于 100～900 常见百位值且不重复；
+- 全部已批准 WOFF2 的文件白名单、字节数和 SHA-256；
+- 每个 typeface 目录包含与元数据一致、未经修改的开放许可证；
+- `public/generated/fonts/manifest.json` 包含非空唯一 ID、IBM Plex Sans SC 默认项和稳定顺序；
 - manifest 的名称、许可证、分类、样式和字重与单项元数据一致；
 - manifest 路径兼容应用 base，相同输入产生字节级一致的清单；
 - 不允许从文件名猜测 `post_script_name`、`full_name` 或版权信息；
@@ -203,7 +203,9 @@ flowchart
 
 - H1～H6、Body、Caption 八层级默认值和参数钳制；
 - 当前层级恢复与全部恢复互不越界；
-- 中文、English、中英混排三个预设；
+- 中文、English、中英混排、U+0020～U+007E ASCII 四个预设；
+- 字体目录卡片的固定样张、页脚可选字段、省略规则、链接目标和 manifest 顺序；
+- 字体详情固定显示 100～900 九个预设字重，名称/数值、自定义文本同步、字重与字号控制正确；测试不得要求预设值必须对应独立字体文件；
 - 空文本、已编辑文本和预设覆盖判定；
 - `zh-CN` 是默认与回退语言；
 - 所有 MVP 页面、状态、错误和帮助文案具有翻译键；
@@ -246,7 +248,8 @@ flowchart
 | `ROUTE-DATASETS` | `#/palettes` | 数据集来源与许可、加载／空／错误状态 |
 | `ROUTE-PALETTE-LIST` | `#/palettes/:datasetId` | 有效和无效 ID、批次、恢复、来源隔离 |
 | `ROUTE-PALETTE-DETAIL` | `#/palettes/:datasetId/:paletteId` | 刷新恢复、归属校验、复制、对比度、返回路径 |
-| `ROUTE-TYPOGRAPHY` | `#/typography` | 字体、文本、参数、层级、观察模式和资源清理 |
+| `ROUTE-TYPOGRAPHY` | `#/typography` | 卡片固定样张、页脚、顺序、加载状态和详情链接 |
+| `ROUTE-TYPEFACE-DETAIL` | `#/typography/:typefaceId` | 有效/无效 ID、元数据、四类文本、九个预设字重、字号/字重、层级、观察模式和资源清理 |
 | `ROUTE-ABOUT` | `#/about` | 来源、许可证、隐私和产品边界 |
 | `ROUTE-NOT-FOUND` | 未知 hash | 应用内未找到状态和可用返回入口 |
 
@@ -304,7 +307,7 @@ axe 扫描使用以下规则标签：
 - `wcag21aa`；
 - `wcag22aa`。
 
-扫描覆盖六个页面及关键的菜单、对话框、加载完成、错误、空数据和反馈状态。所有自动检测到的 A/AA 违规均阻止发布，不按 impact 等级放行；`incomplete` 必须进入人工复核。
+扫描覆盖七个页面及关键的菜单、对话框、加载完成、错误、空数据和反馈状态。所有自动检测到的 A/AA 违规均阻止发布，不按 impact 等级放行；`incomplete` 必须进入人工复核。
 
 禁止页面级或大范围 `exclude()`。临时例外必须记录规则 ID、精确元素、影响、原因、关联 GitHub Issue 和移除条件；没有关联事项的例外不得合并。
 
@@ -386,7 +389,7 @@ axe 扫描使用以下规则标签：
 - IBM Plex Sans SC 不计入 300 KiB 关键资源预算，但必须单列；
 - 应用界面字体不得阻塞应用壳或造成布局偏移；
 - 首页与调色板页面不加载字体预览专用资源；
-- 字体页不并行请求全部 16 个字体文件；
+- 字体目录不并行请求完整字体目录，详情不请求其他 typeface；
 - Slow 4G 下单个 IBM Plex Sans SC 预览就绪预算为 25 秒；
 - 用户字体不产生网络请求，但仍受单文件与 20 MiB 限制。
 
@@ -398,9 +401,9 @@ axe 扫描使用以下规则标签：
 
 - `dist/index.html` 存在；
 - 资源路径兼容 `/chroma-type/`；
-- 六个 HashRouter 页面可由同一构建产物启动；
+- 七个 HashRouter 页面可由同一构建产物启动；
 - 调色板运行时产物存在并通过校验；
-- 四个 typeface、16 个 WOFF2、元数据、许可证和校验和完整；
+- 首发目录的全部 typeface、WOFF2、元数据、许可证和校验和完整；
 - 全局字体 manifest 存在、校验通过且没有未经批准的 typeface；
 - 简体中文翻译资源完整；
 - 所有自动化、无障碍、性能和体积门禁成功。
@@ -487,6 +490,8 @@ P1/P2 需求在正式进入版本范围时必须扩展本矩阵；当前不得�
 | `ISSUE-003` | 首发数据集、固定版本、48 组分配和最终许可证审查 | 生产冒烟与数据夹具 |
 | `DATA-ISSUE-001` | 数据集索引字段、文件名和来源产物拆分 | Schema 与运行时加载断言 |
 | `PAL-ISSUE-001` | 整组复制文本分隔符 | 剪贴板序列化断言 |
+| `FONT-ISSUE-001` | 完整首发内置字体清单及逐项来源、许可、实际字重、文件白名单、字节数、SHA-256 和总量 | 字体构建与完整性断言 |
+| `FONT-ISSUE-002` | 九个预设字重渲染所需资源的渐进加载预算 | 性能断言与失败降级 |
 | `DEPLOY-ISSUE-001` | Pull Request 与非 `main` 分支 CI 策略 | 合并前测试范围 |
 | `DEPLOY-ISSUE-002` | 报告和失败 artifact 保留期限 | 审计与诊断 |
 | `DEPLOY-ISSUE-003` | 冒烟失败后的自动回滚或重部署流程 | 发布失败处置 |
@@ -505,7 +510,7 @@ P1/P2 需求在正式进入版本范围时必须扩展本矩阵；当前不得�
 | [Product Requirements](Product-Requirements) | 功能需求、验收标准与 MVP 发布定义 |
 | [Feature Design](Feature-Design) | 操作流程、状态与延期范围 |
 | [Software Design](Software-Design) | 工具链、浏览器矩阵、预算与测试架构 |
-| [Routes and Pages](Routes-and-Pages) | 六个页面、参数、错误与路由测试矩阵 |
+| [Routes and Pages](Routes-and-Pages) | 七个页面、参数、错误与路由测试矩阵 |
 | [Design System](Design-System) | Token、组件状态、响应式与视觉基线 |
 | [Palette Module](Palette-Module) | 调色板模块测试与验收细节 |
 | [Typography Preview Module](Typography-Preview-Module) | 字体模块测试与验收细节 |

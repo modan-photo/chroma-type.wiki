@@ -2,9 +2,9 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.1 |
+| 版本 | 0.2 |
 | 状态 | Draft |
-| 日期 | 2026-10-07 |
+| 日期 | 2026-10-08 |
 | 适用范围 | ChromaType v0.1 本地开发、实现约束与提交前检查 |
 | 主仓库 | `modan-photo/chroma-type` |
 | 默认分支 | `main` |
@@ -90,7 +90,7 @@
 | 样式 | 手写模板 CSS | Tailwind CSS v4 + 语义 CSS Variables |
 | 视觉 Token | 当前紫色强调色和模板排版 | Design System 的“中性工作室”Token 与 IBM Plex 界面字体 |
 | 色彩计算 | 未安装 | `colorjs.io@0.7.1`，经适配器访问 |
-| 字体资源 | Fontsource 包，并在入口导入 Sans／Serif 斜体 | 官方 IBM Plex 固定发布包、四个 typeface、normal 400／500／600／700 WOFF2 |
+| 字体资源 | Fontsource 包，并在入口导入 Sans／Serif 斜体 | 构建时打包的开放字体目录；IBM Plex Sans SC 为默认项，各 typeface 只含实际提供的 normal 常见字重 WOFF2 |
 | 测试 | 未配置 | Vitest、Testing Library、Playwright、axe、Lighthouse CI |
 | 部署 | 未配置 | GitHub Actions → GitHub Pages |
 
@@ -261,7 +261,8 @@ MVP 仅包含：
 | `#/palettes` | 数据集选择 |
 | `#/palettes/:datasetId` | 当前数据集调色板 |
 | `#/palettes/:datasetId/:paletteId` | 调色板详情 |
-| `#/typography` | 字体预览 |
+| `#/typography` | 字体目录 |
+| `#/typography/:typefaceId` | 字体详情 |
 | `#/about` | 产品与来源 |
 
 未知 hash 和无效 ID 必须显示应用内本地化未找到状态。不得为 Color Tools、收藏、账号或其他延期功能增加可点击占位路由。
@@ -359,14 +360,7 @@ data/palettes/<datasetId>/
 
 ### 10.1 内置字体边界
 
-MVP 只打包四个 IBM Plex typeface：
-
-- IBM Plex Sans SC；
-- IBM Plex Serif；
-- IBM Plex Mono；
-- IBM Plex Sans Condensed。
-
-每个 typeface 只包含 normal 样式的 400、500、600、700 静态 WOFF2。不得加入 Italic、Variable、TTF、OTF 或未经设计确认的新字族。
+MVP 打包经审查的开放授权 typeface 集合，IBM Plex Sans SC 为默认项，IBM Plex 既有四项资源是已验证基线而非完整目录。每个 typeface 至少包含一个 normal 静态 WOFF2，并在元数据中登记实际文件字重；预览统一设置 100～900 九个 CSS 预设值，浏览器可按字体匹配规则选择已加载字形或合成粗细。MVP 不纳入 Italic、Variable、TTF 或 OTF 内置资源；完整首发清单必须先关闭 `FONT-ISSUE-001`。
 
 ### 10.2 typeface 目录
 
@@ -375,13 +369,13 @@ public/fonts/<typeface>/
 ├─ metadata.json
 ├─ checksums.sha256
 ├─ LICENSE.txt
-└─ <四个固定 WOFF2>
+└─ <one or more normal WOFF2 files at common weights>
 
 public/generated/fonts/
 └─ manifest.json
 ```
 
-`metadata.json` 字段设计来源于 Google Fonts 字体目录的 `METADATA.pb` 模型，并转换为标准 JSON。`fonts` 和 `subsets` 必须使用 JSON 数组。
+`metadata.json` 核心字段设计来源于 Google Fonts 字体目录的 `METADATA.pb` 模型，并转换为标准 JSON。`fonts` 和 `subsets` 必须使用 JSON 数组；可选 `family`、`type` 是 ChromaType 为卡片页脚增加的项目扩展。
 
 元数据必须包含已确认的 `name`、`designer`、`license`、`category`、`date_added`、`fonts`、`subsets` 和 `source`。每个字体记录包含 `name`、`style`、`weight`、`filename`、`post_script_name`、`full_name` 和 `copyright`。
 
@@ -391,17 +385,17 @@ public/generated/fonts/
 
 任何字体资源变更必须同时完成：
 
-1. 从固定的 IBM Plex 官方发布包取得文件；
+1. 从已批准的字体上游固定版本取得文件；
 2. 核对来源仓库和完整提交 SHA；
-3. 只保留批准的 WOFF2 文件；
+3. 只保留批准的 normal WOFF2 和实际可用的常见字重；
 4. 从上游文件与官方资料填写元数据，不从文件名猜测；
-5. 保存未经修改的 SIL OFL 1.1 文本；
+5. 保存与该字体元数据一致、未经修改的开放许可证原文；
 6. 更新独立的 `checksums.sha256`；
 7. 校验文件白名单、字节数、摘要、元数据和许可证；
 8. 重新生成并校验 `public/generated/fonts/manifest.json`；
 9. 验证清单摘要与单项元数据一致、默认项存在、顺序稳定且路径兼容 Vite base；
 10. 验证首页与调色板页面没有加载字体预览专用文件；
-11. 验证字体页先读取全局清单，再只按当前选择加载所需文件，不预取全部 16 个文件。
+11. 验证字体目录以预设 400 渲染可见卡片，详情固定显示九个预设字重且只加载当前 typeface 匹配到的资源，不预取完整目录。
 
 完整固定版本、提交、文件大小和 SHA-256 以 [Software Design](Software-Design) 为准。
 
@@ -618,6 +612,8 @@ npm run build
 | `ISSUE-003` | 首发调色板内容、许可和固定测试夹具 |
 | `PAL-ISSUE-001` | 整组复制序列化与测试 |
 | `DATA-ISSUE-001` | 调色板生成索引和运行时仓储契约 |
+| `FONT-ISSUE-001` | 完整首发内置字体清单及逐项来源、许可、字重、文件白名单、字节数、SHA-256 和总量 |
+| `FONT-ISSUE-002` | 字体详情九个预设字重渲染所需资源的渐进加载预算 |
 | `DEPLOY-ISSUE-001` | 分支与 Pull Request 检查策略 |
 | `DEPLOY-ISSUE-004` | GitHub Actions action 固定引用策略 |
 | `DEPLOY-ISSUE-005` | 本地与 CI 的最终 npm 命令名 |

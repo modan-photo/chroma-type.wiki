@@ -2,9 +2,9 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.1 |
+| 版本 | 0.2 |
 | 状态 | Draft |
-| 日期 | 2026-10-07 |
+| 日期 | 2026-10-08 |
 | 应用 | ChromaType |
 | 主仓库 | `modan-photo/chroma-type` |
 | 生产平台 | GitHub Pages |
@@ -85,7 +85,7 @@ MVP 选择 GitHub Pages，但核心应用仍是标准静态产物。业务代码
 | 缺少 `engines` 和 `packageManager` | Node `24.12.x`、npm `11.6.2` | CI 与本地环境可能漂移 |
 | Vite 缺少 `base` | `/chroma-type/` | Pages 资源路径可能失效 |
 | 缺少 HashRouter | 使用 `react-router-dom@7.18.4` | Pages 深层页面刷新与导航不满足设计 |
-| 当前字体依赖与固定文件方案不一致 | 按 SDD 从 IBM Plex 官方发布包保存 16 个校验文件 | 字体来源、体积和许可证门禁无法成立 |
+| 当前字体依赖与静态资源方案不一致 | 按 SDD 保存内置开放字体、逐项元数据、许可证和校验和；完整首发清单由 `FONT-ISSUE-001` 关闭 | 字体来源、体积和许可证门禁无法成立 |
 | `build` 未包含数据前置校验 | i18n 与调色板校验必须先于 Vite 构建 | 无效数据可能进入产物 |
 | 缺少测试和门禁 | Vitest、Testing Library、Playwright、axe、Lighthouse CI | 无法证明发布质量 |
 | 缺少 Pages workflow | `main`／手动触发并发布 `dist/` | 当前不能自动部署 |
@@ -191,7 +191,7 @@ Vite 生产 `base` 固定为：
 
 ### 6.2 HashRouter
 
-客户端路由使用 `react-router-dom@7.18.4` 的 HashRouter。六个页面通过 hash 表达：
+客户端路由使用 `react-router-dom@7.18.4` 的 HashRouter。七个页面通过 hash 表达：
 
 | 页面 | 路由 |
 | --- | --- |
@@ -199,7 +199,8 @@ Vite 生产 `base` 固定为：
 | 数据集选择 | `#/palettes` |
 | 数据集调色板 | `#/palettes/:datasetId` |
 | 调色板详情 | `#/palettes/:datasetId/:paletteId` |
-| 字体预览 | `#/typography` |
+| 字体目录 | `#/typography` |
+| 字体详情 | `#/typography/:typefaceId` |
 | 产品与来源 | `#/about` |
 
 HashRouter 避免 GitHub Pages 为客户端深层路径配置服务器回退。未知路径和无效 ID 由应用显示本地化未找到状态，不依赖服务器 404 重写。
@@ -336,7 +337,7 @@ workflow 只申请以下用途所需权限：
 - 字体白名单、来源提交、文件大小和 SHA-256；
 - 数据构建确定性；
 - 数据集选择、复制降级、字体错误和 i18n 缺失键；
-- 六个 Hash 路由、无效 ID 和详情刷新。
+- 七个 Hash 路由、无效 ID 和详情刷新。
 
 P1 尚未启用的界面不进入 MVP 浏览器验收，但已经作为共享序列化器实现的 P1 代码必须具有对应单元测试。
 
@@ -344,7 +345,7 @@ P1 尚未启用的界面不进入 MVP 浏览器验收，但已经作为共享序
 
 自动化覆盖：
 
-- 六个 HashRouter 页面和未知路由；
+- 七个 HashRouter 页面和未知路由；
 - 数据集选择、无限滚动和“加载更多”；
 - 调色板详情、格式切换、复制成功与降级；
 - 内置字体、会话字体、参数、观察模式和恢复；
@@ -424,7 +425,7 @@ LCP、CLS、TBT 与资源体积由 Lighthouse CI 直接断言；INP 和具体交
 - IBM Plex Sans SC 单个 WOFF2 约 3.8～4.0 MiB，不计入 300 KiB 关键资源预算，但在报告中单列；
 - 应用界面 IBM Plex Sans SC 使用 `font-display: optional`，不得阻塞应用壳或造成布局偏移；
 - 首页和调色板页面不加载字体预览专用字族或字重；
-- 字体页面只请求当前预览需要的文件，不预取全部 16 个文件；
+- 字体目录只为可见卡片以预设 400 触发资源请求，详情以九个预设值渲染且只请求当前 typeface 匹配到的实际文件，不预取完整目录；
 - Slow 4G 基线下，单个 IBM Plex Sans SC 字体预览就绪预算为 25 秒；
 - 用户本地字体不产生网络传输，但仍受 20 MiB 和单字体限制。
 
@@ -447,10 +448,10 @@ LCP、CLS、TBT 与资源体积由 Lighthouse CI 直接断言；INP 和具体交
 
 - `dist/index.html` 存在；
 - 生产资源均使用 `/chroma-type/` 兼容路径；
-- 六个 HashRouter 页面可由构建产物启动；
+- 七个 HashRouter 页面可由构建产物启动；
 - 调色板运行时产物存在且通过校验；
-- 四个 typeface 的元数据、许可证、校验和和 16 个固定 WOFF2 完整；
-- 全局字体 manifest 已由已校验元数据生成，默认项、四个条目、顺序和路径正确；
+- 首发目录中全部 typeface 的元数据、许可证、校验和和 WOFF2 完整；
+- 全局字体 manifest 已由已校验元数据生成，默认项、非空唯一条目、稳定顺序和路径正确；
 - 简体中文翻译资源完整；
 - 测试、无障碍、性能和体积门禁全部成功。
 
@@ -472,11 +473,11 @@ LCP、CLS、TBT 与资源体积由 Lighthouse CI 直接断言；INP 和具体交
 
 1. `/chroma-type/` 返回应用入口；
 2. JavaScript、CSS、图标和翻译资源无 404；
-3. `#/`、`#/palettes`、`#/typography`、`#/about` 可打开；
+3. `#/`、`#/palettes`、`#/typography`、一个有效的 `#/typography/:typefaceId`、`#/about` 可打开；
 4. 一个有效数据集列表和调色板详情可通过 hash 导航并刷新；
 5. 调色板 JSON 只按当前来源加载；
 6. 默认字体预览可用，字体资源路径正确；
-7. 全局字体 manifest 可加载，只包含四个内置 typeface，且未触发全部 16 个字体文件下载；
+7. 全局字体 manifest 可加载并包含已批准的首发 typeface；目录卡片和详情加载符合按需规则，且未触发完整字体目录下载；
 8. 页面无阻断控制台异常；
 9. 未知 hash 显示应用内未找到状态，而不是空白页。
 
@@ -556,6 +557,8 @@ MVP 不部署应用级监控、日志收集或告警 SDK。可用的发布证据
 | ID | 事项 | 影响 | 状态 |
 | --- | --- | --- | --- |
 | `ISSUE-003` | 完成首发数据集清单和固定测试记录 | 生产冒烟夹具与许可证门禁 | 待处理 |
+| `FONT-ISSUE-001` | 确定完整首发内置字体清单及逐项来源、许可、字重、文件白名单、字节数、SHA-256 和总量 | 字体构建与发布门禁 | 待处理 |
+| `FONT-ISSUE-002` | 固定九个预设字重渲染所需资源的渐进加载预算 | Lighthouse／Playwright 性能门禁 | 待处理 |
 | `DEPLOY-ISSUE-001` | 确定 Pull Request 与非 `main` 分支的 CI 检查策略 | 合并前质量反馈 | 待确认 |
 | `DEPLOY-ISSUE-002` | 确定 Playwright、axe、Lighthouse 和构建报告 artifact 的保留期限 | 审计与存储成本 | 待确认 |
 | `DEPLOY-ISSUE-003` | 定义部署后冒烟失败时的自动回滚或上一 artifact 重部署流程 | 生产恢复时间 | 待确认 |

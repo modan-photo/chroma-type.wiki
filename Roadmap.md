@@ -2,9 +2,9 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 0.1 |
+| 版本 | 0.2 |
 | 状态 | Draft |
-| 日期 | 2026-10-07 |
+| 日期 | 2026-10-08 |
 | 规划方式 | 按依赖与发布门禁排序，不承诺日历日期 |
 | 产品需求 | [Product Requirements](Product-Requirements) |
 | 功能设计 | [Feature Design](Feature-Design) |
@@ -60,7 +60,7 @@
 | 基础 `dev`、`build`、`lint`、`preview` | 已存在 |
 | 精确依赖与 Node/npm 声明 | 未开始 |
 | Tailwind CSS v4 与 Design System Token | 未开始 |
-| HashRouter 六个页面 | 未开始 |
+| HashRouter 七个页面 | 未开始 |
 | i18n 与简体中文资源 | 未开始 |
 | 调色板构建与运行时数据 | 未开始 |
 | 调色板模块 | 未开始 |
@@ -109,9 +109,9 @@ M2 与 M3 可在 M1 基础上并行推进；M4 与 M5 在共享基础稳定后�
 - PRD、功能设计和 SDD 已建立；
 - 信息架构、页面、设计系统和两个核心模块已下钻；
 - 数据模型和 GitHub Pages 部署设计已建立；
-- IBM Plex 字体、字重、版本、来源提交、文件大小和 SHA-256 已固定；
+- IBM Plex 的既有 400/500/600/700 资源基线已固定；内置字体目录不限于 IBM Plex，预览统一采用 100～900 九个常见字重预设；
 - Color.js、Tailwind CSS v4、i18n、测试工具链与性能预算已确认；
-- 六个 HashRouter 页面和 MVP 模块边界已确认。
+- 七个 HashRouter 页面和 MVP 模块边界已确认。
 
 ### 5.3 MVP 实现前必须关闭
 
@@ -120,6 +120,8 @@ M2 与 M3 可在 M1 基础上并行推进；M4 与 M5 在共享基础稳定后�
 | `ISSUE-003` | 首发开放数据集清单、固定版本、48 组分配、编排和许可证审查 | 调色板内容、测试夹具、发布 |
 | `PAL-ISSUE-001` | 整组复制固定分隔符和输出样例 | 复制序列化与测试 |
 | `DATA-ISSUE-001` | 数据集索引字段、文件名和来源产物拆分契约 | 构建器与运行时仓储 |
+| `FONT-ISSUE-001` | 完整首发内置字体清单及逐项来源、许可、实际字重、文件名、字节数、SHA-256 和目录总量 | 字体资源、构建与发布 |
+| `FONT-ISSUE-002` | 九个预设字重渲染所需资源的渐进加载性能预算 | 性能测试与发布门禁 |
 | `DEPLOY-ISSUE-004` | GitHub Actions action 固定引用策略 | workflow 供应链 |
 | `DEPLOY-ISSUE-005` | 校验、测试和报告的 npm 命令名 | 本地与 CI 复现 |
 
@@ -156,7 +158,7 @@ M2 与 M3 可在 M1 基础上并行推进；M4 与 M5 在共享基础稳定后�
 | 安装固定版本的路由、i18n、Tailwind、Color.js 和测试依赖 | Software Design | 未开始 |
 | 配置 Tailwind CSS v4 CSS-first 与语义 Token | Design System | 未开始 |
 | 配置 Vite `base: '/chroma-type/'` | Deployment | 未开始 |
-| 建立 HashRouter 与六个页面骨架 | Routes and Pages | 未开始 |
+| 建立 HashRouter 与七个页面骨架 | Routes and Pages | 未开始 |
 | 建立 `zh-CN` 四个命名空间与缺失键门禁 | Feature Design | 未开始 |
 | 建立共享浏览器 API 适配器与错误边界 | Software Design | 未开始 |
 | 建立 Vitest、Testing Library 和基础测试配置 | Software Design | 未开始 |
@@ -191,10 +193,10 @@ M2 与 M3 可在 M1 基础上并行推进；M4 与 M5 在共享基础稳定后�
 
 ### 7.3 字体资源管线
 
-- 按 SDD 从 IBM Plex 官方发布包纳入四个 typeface；
-- 每个 typeface 保存 normal 400、500、600、700 的 WOFF2；
+- 按 SDD 纳入已批准的开放字体，IBM Plex Sans SC 为默认项；
+- 每个 typeface 保存一个或多个实际提供的 normal WOFF2，字重限于 100～900 常见百位值；
 - 建立符合 Google Fonts 元数据模型来源的 `metadata.json`；
-- 保存 SIL OFL 1.1 原文和独立 `checksums.sha256`；
+- 保存对应开放许可证原文和独立 `checksums.sha256`；
 - 校验固定来源提交、文件白名单、字节数和 SHA-256；
 - 从全部已校验的单项元数据确定性生成 `public/generated/fonts/manifest.json`，固定默认项和显示顺序；
 - 确保首页和调色板页面不预加载字体预览专用资源。
@@ -285,7 +287,9 @@ M2 与 M3 可在 M1 基础上并行推进；M4 与 M5 在共享基础稳定后�
 | --- | --- | --- |
 | 中文、English、中英混排预设 | `PR-TYP-001`、`PR-I18N-001` | 未开始 |
 | 纯文本编辑与即时预览 | `PR-TYP-001` | 未开始 |
-| 四个内置 IBM Plex typeface | `PR-TYP-002` | 未开始 |
+| 首发内置开放字体目录 | `PR-TYP-002` | 未开始；完整清单受 `FONT-ISSUE-001` 阻塞 |
+| 字体卡片瀑布流与详情路由 | `PR-TYP-002`、`PR-TYP-005` | 未开始 |
+| 四类文本与九个预设字重样张 | `PR-TYP-001`、`PR-TYP-005` | 未开始 |
 | 会话字体格式、20 MiB、单文件限制 | `PR-TYP-002` | 未开始 |
 | FontFace 加载、替换、失败回退和清理 | `PR-TYP-002` | 未开始 |
 | 字号、字重、行高和字间距 | `PR-TYP-003` | 未开始 |
@@ -479,7 +483,7 @@ v0.2 不增加跨数据集组合、调色板到字体传递、收藏或用户数
 | 来源隔离调色板 | 核心浏览与详情 | 搜索、筛选、排序 | 内容扩展按评审 | 稳定格式 |
 | 复制与导出 | 单色、整组、CSS Variables | JSON、Tailwind、PNG | 更多格式按反馈 | 兼容承诺 |
 | 对比度 | 六个颜色对 AA／AAA | 组合建议 | 色盲模拟 | 完整审计 |
-| 字体预览 | IBM Plex、会话字体、八层级 | PNG、英文界面 | 预设增强 | 稳定体验 |
+| 字体预览 | 开放字体目录/详情、会话字体、九个预设字重、八层级 | PNG、英文界面 | 预设增强 | 稳定体验 |
 | 色彩工具 | 不提供入口 | 转换器、渐变 | 取色、和谐色、模拟 | 按稳定范围整合 |
 | 国际化 | 完整简体中文 | 英文与语言切换 | 更多语言按反馈 | 键集合稳定 |
 | 用户数据 | 不持久化 | 不默认扩展 | 另行评审 | 以正式隐私设计为准 |

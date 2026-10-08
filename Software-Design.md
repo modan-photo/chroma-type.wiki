@@ -2,7 +2,7 @@
 
 | 字段 | 内容 |
 | --- | --- |
-| 版本 | 1.2 |
+| 版本 | 1.5 |
 | 状态 | Draft |
 | 日期 | 2026-10-08 |
 | 关联需求 | [Product Requirements](Product-Requirements) |
@@ -42,6 +42,9 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | 2026-10-07 | 1.0 | 确认 Playwright、axe-core、Lighthouse CI 和人工无障碍检查组成的浏览器验收方案并关闭 ISSUE-007 | TBD |
 | 2026-10-07 | 1.1 | 固定应用、测试及工具链兼容版本和 npm 锁定策略并关闭 ISSUE-008 | TBD |
 | 2026-10-08 | 1.2 | 增加由各 typeface 元数据生成的全局字体 `manifest.json`，作为运行时字体目录入口 | TBD |
+| 2026-10-08 | 1.3 | 增加字体卡片目录与详情路由、八字重样张、ASCII 示例及字重/字号控制；扩展字体元数据并登记新增文件与性能待办 | TBD |
+| 2026-10-08 | 1.4 | 将内置字体调整为不限于 IBM Plex 的可扩展开放字体目录；采用 100～900 常见字重并只展示实际打包档位 | TBD |
+| 2026-10-08 | 1.5 | 字体详情与排版控制统一按 100～900 九个预设值渲染，不再限制为当前字体实际文件档位 | TBD |
 
 ## 2. 概述
 
@@ -59,10 +62,10 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 
 本文覆盖 MVP：
 
-- 六个 HashRouter 页面及其导航关系；
+- 七个 HashRouter 页面及其导航关系；
 - 按来源隔离的调色板源数据、构建校验和运行时读取；
 - 调色板浏览、详情、色值格式化、复制、对比度与 CSS Variables 导出；
-- 内置 IBM Plex 字体和当前会话本地字体预览；
+- 内置开放字体卡片目录、字体详情、预设字重样张和当前会话本地字体预览；
 - H1～H6、Body、Caption 排版层级及浅色/深色观察模式；
 - 完整简体中文 i18n 资源与缺失键诊断；
 - 响应式、键盘操作和 WCAG 2.2 Level AA 发布约束；
@@ -97,10 +100,11 @@ ChromaType 为设计师、前端开发者和独立创作者提供两个彼此隔
 | `PR-PAL-003` | 5.2.2 调色板域；7.2 导航流 | 详情路由、来源归属和返回路径 |
 | `PR-PAL-004` | 5.2.2.2 色彩计算组件；6.4 数据转换 | HEX、RGB、HSL、OKLCH 格式化 |
 | `PR-PAL-005` | 5.2.2.1 调色板仓储与查询；6.2 临时数据 | P1 搜索、筛选、排序和 URL 状态 |
-| `PR-TYP-001` | 5.2.3.2 排版预览状态组件；7.3.3 字体预览 | 会话文本和三个预设 |
-| `PR-TYP-002` | 4.8～4.10 字体数据结构；5.2.3.1 字体目录与会话字体组件；8.3 文件与字体接口 | 全局目录、内置字体、20 MiB 本地字体和回退 |
+| `PR-TYP-001` | 5.2.3.2 排版预览状态组件；7.3.3 字体详情 | 会话文本和四个预设 |
+| `PR-TYP-002` | 4.8～4.10 字体数据结构；5.2.3.1 字体目录与会话字体组件；8.3 文件与字体接口 | 卡片目录、全局清单、内置字体、20 MiB 本地字体和回退 |
 | `PR-TYP-003` | 5.2.3.2 排版预览状态组件；4.6 排版层级 | 参数范围、步长和恢复默认值 |
-| `PR-TYP-004` | 5.2.3.2 排版预览状态组件；7.3.3 字体预览 | 八个语义层级 |
+| `PR-TYP-004` | 5.2.3.2 排版预览状态组件；7.3.3 字体详情 | 八个语义层级 |
+| `PR-TYP-005` | 5.2.3 字体预览域；6.1.3 字体资源；7.2～7.3 字体详情 | 预设字重样张、自定义文本、字号与字重 |
 | `PR-TYP-006` | 5.2.3.2 排版预览状态组件 | 固定浅色/深色观察模式 |
 | `PR-A11Y-001` | 5.2.2.2 色彩计算组件；4.5 对比度结果 | 六组颜色对及 AA/AAA 判定 |
 | `PR-A11Y-002` | 5.2.2.2 色彩计算组件 | P1 更高对比度提示，不修改颜色 |
@@ -217,7 +221,7 @@ flowchart LR
 > 页面或功能组件拥有自身会话状态；需要刷新或分享恢复的调色板查询条件写入 URL。MVP 不引入跨域全局业务 Store。
 
 > **DD-008 — 打包字体按 typeface 保存结构化元数据。**  
-> 每个随应用发布的 typeface 使用一个 `metadata.json` 记录字族、设计者、许可证、分类、加入日期、字体文件、字符子集和固定来源提交。字段设计来源于 Google Fonts 字体目录使用的 `METADATA.pb` 元数据模型；ChromaType 将其中采用的 Protocol Buffer 表达转换为标准 JSON，`fonts` 与 `subsets` 分别使用 JSON 数组，不增加未经确认的字段。构建在全部单项元数据、许可证、文件和校验和通过后，生成 `public/generated/fonts/manifest.json`，作为运行时发现所有内置 typeface 的唯一集合入口；该清单不得人工维护。
+> 每个随应用发布的 typeface 使用一个 `metadata.json` 记录名称、设计者、许可证、分类、加入日期、字体文件、字符子集和固定来源提交，并以可选的 `family`、`type` 支撑卡片页脚。核心字段设计来源于 Google Fonts 字体目录使用的 `METADATA.pb` 元数据模型；`family` 与 `type` 是 ChromaType 已确认的展示扩展。项目将采用的 Protocol Buffer 表达转换为标准 JSON，`fonts` 与 `subsets` 分别使用 JSON 数组。构建在全部单项元数据、许可证、文件和校验和通过后，生成 `public/generated/fonts/manifest.json`，作为运行时发现所有内置 typeface 的唯一集合入口；该清单不得人工维护。
 
 > **DD-009 — 使用 Color.js 作为色彩计算实现。**
 >
@@ -227,9 +231,9 @@ flowchart LR
 >
 > 应用精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`，通过 Vite 插件接入，并在样式入口使用 `@import "tailwindcss";`。P1 Tailwind 导出只面向 Tailwind CSS v4，生成顶层 `@theme` 颜色变量，不生成 v3 JavaScript 配置，也不清空默认颜色主题。
 
-> **DD-011 — MVP 固定打包四个 IBM Plex typeface 的静态 WOFF2。**
+> **DD-011 — MVP 使用可扩展的内置开放字体目录。**
 >
-> 字体只从 IBM Plex 官方发布包导入；每个 typeface 仅包含 normal 样式的 400、500、600、700 四个字重，不打包 Italic、Variable、TTF 或 OTF。每个目录保存既定结构的 `metadata.json`、SIL OFL 1.1 许可证及独立的 `checksums.sha256`；构建必须同时核对完整来源提交、文件白名单和 SHA-256。
+> IBM Plex Sans SC 是默认字体和已验证基线，但目录可包含其他开放授权字体。每个 typeface 至少包含一个 normal 静态 WOFF2，并在元数据中记录实际文件字重，不要求各字体具有相同档位。预览界面统一以 Thin 100、Extra Light 200、Light 300、Regular 400、Medium 500、Semi Bold 600、Bold 700、Extra Bold 800、Black 900 九个 CSS 预设值渲染；浏览器可按照字体匹配规则使用最接近的已加载字形或合成粗细，界面不得将预设值误述为字体原生档位。每个目录保存既定结构的 `metadata.json`、对应开放许可证原文及独立的 `checksums.sha256`；构建必须核对固定来源提交、文件白名单和 SHA-256。完整首发目录在 `FONT-ISSUE-001` 关闭前不得进入发布候选。
 
 > **DD-012 — 以 Slow 4G 中端移动设备模拟作为性能发布基线。**
 >
@@ -399,11 +403,11 @@ chroma-type/
 | --- | --- | --- |
 | `level` | string | `h1`～`h6`、`body`、`caption` |
 | `fontSizePx` | number | 10～160，步长 1 |
-| `fontWeight` | number | 400、500、600、700 |
+| `fontWeight` | number | 100、200、300、400、500、600、700、800、900；统一使用预设值，不受当前字体实际文件档位限制 |
 | `lineHeight` | number | 1.00～2.00，步长 0.05 |
 | `letterSpacingEm` | number | -0.10～0.20，步长 0.01 |
 
-默认值沿用 Feature Design 中确认的八层级参数。控件输入在进入状态前钳制到有效范围，不以格式化字符串参与后续计算。
+默认值沿用 Feature Design 中确认的八层级参数，其中 400/600 是固定预设值。初始化或切换字体时保持预设状态不变，由浏览器按照 CSS 字体匹配规则完成实际渲染。控件输入在进入状态前钳制到有效范围，不以格式化字符串参与后续计算。
 
 ### 4.7 `SessionFont`
 
@@ -427,8 +431,10 @@ chroma-type/
 | 字段 | 类型 | 约束与含义 |
 | --- | --- | --- |
 | `name` | string | typeface 名称；必填 |
+| `family` | string | 可选；ChromaType 卡片显示的上层字族，如 `IBM Plex` |
+| `type` | string | 可选；ChromaType 卡片显示的字型，如 `sans`、`serif`、`mono` 或 `sans condensed` |
 | `designer` | string | 设计者或设计团队名称；必填 |
-| `license` | string | 许可证代码，例如 `APACHE2`；保留项目登记值，不自动改写 |
+| `license` | string | 开放许可证代码，例如 `APACHE2`；保留项目登记值，不自动改写，并与许可证原文一致 |
 | `category` | string | 大写字体分类代码，例如 `DISPLAY` |
 | `date_added` | string | 加入项目的日期，格式为 `YYYY-MM-DD` |
 | `fonts` | `TypefaceFont[]` | 该 typeface 随应用打包的一个或多个字体文件；不得为空 |
@@ -440,8 +446,8 @@ chroma-type/
 | 字段 | 类型 | 约束与含义 |
 | --- | --- | --- |
 | `name` | string | 字体家族名称 |
-| `style` | string | 字体样式，例如 `normal` |
-| `weight` | number | 数字字重，例如 `400` |
+| `style` | string | MVP 固定为 `normal` |
+| `weight` | number | 100、200、300、400、500、600、700、800 或 900；同一 typeface 内唯一 |
 | `filename` | string | 打包字体文件的精确文件名，必须能解析到实际文件 |
 | `post_script_name` | string | PostScript 名称 |
 | `full_name` | string | 字体完整名称 |
@@ -502,7 +508,7 @@ chroma-type/
 | --- | --- | --- |
 | `schemaVersion` | string | 清单结构版本；MVP 固定为 `1` |
 | `defaultTypefaceId` | string | 默认 typeface；MVP 固定为 `ibm-plex-sans-sc`，必须引用 `typefaces` 中一项 |
-| `typefaces` | `TypefaceManifestEntry[]` | 按产品显示顺序排列；MVP 恰好四项且 `id` 唯一 |
+| `typefaces` | `TypefaceManifestEntry[]` | 按产品显示顺序排列；至少一项且 `id` 唯一 |
 
 `TypefaceManifestEntry`：
 
@@ -510,11 +516,13 @@ chroma-type/
 | --- | --- | --- |
 | `id` | string | 稳定、小写、连字符分隔的 typeface 标识；与目录名一致 |
 | `name` | string | 从对应 `metadata.json.name` 派生 |
+| `family` | string | 可选；从对应 `metadata.json.family` 派生，缺失时不生成该键 |
+| `type` | string | 可选；从对应 `metadata.json.type` 派生，缺失时不生成该键 |
 | `metadataPath` | string | 相对于应用 `base` 的元数据路径，不以 `/` 开头 |
 | `license` | string | 从对应 `metadata.json.license` 派生 |
 | `category` | string | 从对应 `metadata.json.category` 派生 |
 | `styles` | string[] | 对 `metadata.json.fonts[].style` 去重并稳定排序；MVP 为 `["normal"]` |
-| `weights` | number[] | 对 `metadata.json.fonts[].weight` 去重并升序排列；MVP 为 `[400, 500, 600, 700]` |
+| `weights` | number[] | 对 `metadata.json.fonts[].weight` 去重并升序排列；值限于 `[100, 200, 300, 400, 500, 600, 700, 800, 900]` |
 
 MVP 示例：
 
@@ -526,6 +534,8 @@ MVP 示例：
     {
       "id": "ibm-plex-sans-sc",
       "name": "IBM Plex Sans SC",
+      "family": "IBM Plex",
+      "type": "sans",
       "metadataPath": "fonts/ibm-plex-sans-sc/metadata.json",
       "license": "OFL",
       "category": "SANS_SERIF",
@@ -536,7 +546,7 @@ MVP 示例：
 }
 ```
 
-示例只展示单个条目的结构；实际 MVP 清单必须按 IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed 的顺序包含四项。构建时间、绝对 URL、本地文件系统路径、字体二进制内容和用户会话字体不得写入清单。相同输入与锁定依赖必须生成字节级一致的清单。
+示例只展示单个条目的结构。实际 MVP 清单以 IBM Plex Sans SC 为默认项；其他首发字体和显示顺序由 `FONT-ISSUE-001` 固定。构建时间、绝对 URL、本地文件系统路径、字体二进制内容和用户会话字体不得写入清单。相同输入与锁定依赖必须生成字节级一致的清单。
 
 ### 4.11 `I18nResourceSet`
 
@@ -575,7 +585,7 @@ flowchart TB
 ##### 5.2.1.1 路由组件
 
 **输入：** URL hash、路径参数、查询参数。  
-**输出：** 六个页面之一，或未找到状态。  
+**输出：** 七个页面之一，或未找到状态。
 **依赖：** React Router `HashRouter`。  
 **失败行为：** 无效 `datasetId` 或 `paletteId` 显示本地化未找到状态及返回入口，不引发应用级崩溃。
 
@@ -635,14 +645,14 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 
 #### 5.2.3 字体预览域
 
-**职责：** 管理内置字体目录、单个会话字体、预览文本、八个排版层级和观察模式。  
-**需求：** `PR-TYP-001`～`PR-TYP-004`、`PR-TYP-006`。  
+**职责：** 管理内置字体卡片目录、字体详情、单个会话字体、预览文本、预设字重样张、八个排版层级和观察模式。
+**需求：** `PR-TYP-001`～`PR-TYP-006`。
 **边界：** 不读取调色板颜色，不使用运行时远程字体服务，不持久化用户文件或参数。
 
 ##### 5.2.3.1 字体目录与会话字体组件
 
-**内置字体：** IBM Plex Sans SC、IBM Plex Serif、IBM Plex Mono、IBM Plex Sans Condensed；静态字重 400、500、600、700；WOFF2；SIL OFL 1.1。  
-**内置字体目录：** 进入字体预览时先读取 `public/generated/fonts/manifest.json`，据此生成稳定排序的 typeface 选项并确定默认字体；需要展示完整来源、版权或文件信息时，再按 `metadataPath` 读取对应 `metadata.json`。单项 JSON 中列出的 `filename` 必须与打包文件一一对应。
+**内置字体：** IBM Plex Sans SC 为默认项，目录还可包含其他通过门禁的开放字体；每项只登记实际打包的 normal 静态 WOFF2 和常见字重。
+**内置字体目录：** 进入字体模块时先读取 `public/generated/fonts/manifest.json`，据此按稳定顺序生成卡片。卡片统一设置为 Regular 400 渲染固定中西文样张，不要求存在独立的 400 文件。卡片显示名称及可选的 `family`、`type`，并链接到 `#/typography/:typefaceId`。详情按 `metadataPath` 读取完整来源、版权与文件信息，并以九个预设字重渲染；浏览器只请求当前 typeface 为这些预设匹配到的实际文件。单项 JSON 中列出的 `filename` 必须与打包文件一一对应。
 
 **会话字体输入：** 一个 `.woff2`、`.woff`、`.ttf` 或 `.otf` 文件，最大 20 MiB。  
 **处理：** 先检查扩展名与大小，再读取 `ArrayBuffer` 并创建 `FontFace`；加载成功后加入 `document.fonts`。选择新文件时移除旧 `FontFace` 并释放引用。  
@@ -650,10 +660,10 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 
 ##### 5.2.3.2 排版预览状态组件
 
-**拥有状态：** 当前预设/文本、当前字体、八个层级参数、浅色/深色观察模式。  
-**文本预设：** 中文、English、中英混排；默认中文；应用预设前提示覆盖已编辑文本。  
+**拥有状态：** 当前预设/文本、当前字体资源加载状态、聚焦预设字重与字号、八个层级参数、浅色/深色观察模式。
+**文本预设：** 中文、English、中英混排、U+0020～U+007E 可打印 ASCII；默认中文；应用预设前提示覆盖已编辑文本。
 **恢复：** 支持恢复当前层级或全部层级默认值。  
-**会话字体限制：** 用户字体默认按 400 展示，未提供的字重不得伪装为真实字重；变量字体和多文件字族留待后续版本。
+**会话字体限制：** 用户字体按 400 注册，但样张与控制仍统一使用九个预设值；预设值不得被描述为用户文件原生字重。变量字体轴和多文件用户字族留待后续版本。
 
 #### 5.2.4 构建数据域
 
@@ -686,9 +696,9 @@ P1 Tailwind 目标明确标记为 Tailwind CSS v4。序列化器生成来源注�
 | 单元测试 | 色值格式化、对比度、OKLCH 分类、排序稳定性、CSS/JSON/Tailwind v4 序列化、参数钳制 | Vitest |
 | Schema/构建测试 | 有效数据、非法颜色、重复 ID、跨数据集引用、缺失许可、字体白名单/SHA-256、全局字体 manifest、确定性输出 | Vitest + 构建脚本 |
 | 组件测试 | 数据集选择、复制降级、字体错误、参数恢复、i18n 缺失键、键盘操作 | Testing Library |
-| 路由测试 | 六个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
+| 路由测试 | 七个 Hash 路由、无效 ID、刷新详情、查询参数恢复 | React Router 测试环境 |
 | 浏览器验收 | 320px、稳定版/前一主版本浏览器、真实 Clipboard 与 FontFace、键盘流程 | Playwright Test + 人工审查 |
-| 自动无障碍检查 | 六个页面及关键展开、错误、空数据和加载完成状态中的 WCAG 2.2 A/AA 可检测规则 | `@axe-core/playwright` |
+| 自动无障碍检查 | 七个页面及关键展开、错误、空数据和加载完成状态中的 WCAG 2.2 A/AA 可检测规则 | `@axe-core/playwright` |
 | 性能验收 | 五个代表性路由、Slow 4G、4 倍 CPU、冷/暖缓存、Core Web Vitals、TBT、资源体积和交互更新延迟 | Lighthouse CI + Playwright Test |
 | 发布冒烟 | `/chroma-type/` 资源、Hash 深链接、数据与字体文件、无阻断控制台异常 | Playwright Test + 部署后人工检查 |
 
@@ -706,7 +716,7 @@ Tailwind v4 导出至少验证：只生成四个 `--color-palette-*` 变量；�
 | `chromium-mobile` | 360 × 800，DPR 2 | 移动布局与触控目标 |
 | `chromium-compact` | 320 × 800 | 最小支持宽度与内容回流 |
 
-自动化必须覆盖六个 HashRouter 页面、无效路由、数据集选择、无限滚动及“加载更多”、调色板格式切换、复制成功与降级、内置/会话字体加载、排版参数、观察模式和恢复默认值。键盘用例至少覆盖 Tab、Shift+Tab、Enter、Space、Escape、对话框关闭后的焦点恢复，以及全部核心操作不存在仅悬停入口。
+自动化必须覆盖七个 HashRouter 页面、无效路由和无效 `typefaceId`、数据集选择、无限滚动及“加载更多”、调色板格式切换、复制成功与降级、字体卡片目录、预设字重样张、内置/会话字体加载、排版参数、观察模式和恢复默认值。键盘用例至少覆盖 Tab、Shift+Tab、Enter、Space、Escape、对话框关闭后的焦点恢复，以及全部核心操作不存在仅悬停入口。
 
 视觉回归只在固定 CI 系统的 Chromium 中为 320px、768px 和 1440px 生成基线，避免不同操作系统和浏览器字体栅格化导致无效差异。失败时保留截图、视频、控制台输出和 Playwright trace；trace 使用 `on-first-retry`，不得上传第三方服务。Playwright 随包浏览器用于持续集成；候选版本仍需在可获得的当前稳定版和前一主版本真实浏览器中执行发布冒烟。
 
@@ -736,20 +746,20 @@ Lighthouse CI 使用第 9.1 节的五个路由、五次采样、Slow 4G、4 倍 
 
 #### 6.1.3 字体资源与元数据
 
-内置字体文件、许可证和 typeface 元数据随构建产物发布。每个 typeface 的 `metadata.json` 使用第 4.8 节结构；四个 typeface 的 `date_added` 固定为 `2026-10-07`、`license` 固定为 `OFL`，`fonts` 只登记 normal 样式的 400、500、600 和 700。`post_script_name`、`full_name`、`copyright` 与 `subsets` 必须从所固定的上游文件及官方资料抄录，不得由文件名猜测。
+内置字体文件、许可证和 typeface 元数据随构建产物发布。每个 typeface 的 `metadata.json` 使用第 4.8 节结构；`date_added` 记录其加入项目的日期，`license` 与同目录开放许可证原文一致，`fonts` 至少登记一个 normal WOFF2，并且只使用 100～900 的常见百位字重。`post_script_name`、`full_name`、`copyright` 与 `subsets` 必须从所固定的上游文件及官方资料抄录，不得由文件名猜测。
 
 全部单项资源通过校验后，构建按第 4.10 节生成 `public/generated/fonts/manifest.json`。清单中的名称、许可证、分类、样式和字重必须从单项元数据派生；`metadataPath` 必须在 `/chroma-type/` base 下解析到实际文件；任何目录、元数据、许可证、校验和或字体文件错误都必须阻止清单生成。应用不得通过扫描目录发现字体，也不得维护另一份手写 TypeScript 字体数组。
 
-固定来源：
+已验证的 IBM Plex 初始基线：
 
-| Typeface | 官方包版本 | 来源提交（完整 SHA） | 文件数 |
+| Typeface | 官方包版本 | 来源提交（完整 SHA） | 已验证文件数 |
 | --- | --- | --- | ---: |
 | IBM Plex Sans SC | `@ibm/plex-sans-sc@1.1.0` | `222657a016f31e6d913ede88520de7dec84dc81b` | 4 |
 | IBM Plex Serif | `@ibm/plex-serif@2.0.0` | `434af578549afcfdabd281f386e0ff7314fd20b0` | 4 |
 | IBM Plex Mono | `@ibm/plex-mono@2.5.0` | `2f9ba1b25957d958db71a849e85d72e3ecfb845a` | 4 |
 | IBM Plex Sans Condensed | `@ibm/plex-sans-condensed@2.0.0` | `bb3ab6404e1881ea286f8742dc839e09057db6dd` | 4 |
 
-固定文件清单：
+已核验文件基线（400/500/600/700）：
 
 | Typeface | 字重 | 文件名 | 字节数 | SHA-256 |
 | --- | ---: | --- | ---: | --- |
@@ -770,7 +780,7 @@ Lighthouse CI 使用第 9.1 节的五个路由、五次采样、Slow 4G、4 倍 
 | IBM Plex Sans Condensed | 600 | `IBMPlexSansCondensed-SemiBold.woff2` | 66,040 | `385a082a1eac88343eab01fb6746be04b7175dacaf4550b17dee76ea0f78126d` |
 | IBM Plex Sans Condensed | 700 | `IBMPlexSansCondensed-Bold.woff2` | 63,344 | `e1481c7a925b4bfb31bcbff09182b43d5f1c1eab7834a2b6ac51ac75b8c3f9a1` |
 
-上述 16 个文件合计 16,436,284 字节。构建过程必须验证：元数据必填字段与日期格式正确；仅存在上述样式、字重和文件；文件大小及 SHA-256 与清单一致；`source.repository_url` 为 `https://github.com/IBM/plex`；`source.commit` 与对应版本表一致；每个 typeface 目录包含未经修改的 SIL OFL 1.1 许可证。字体资源按当前选择加载，不在字体页面初次进入时并行加载全部 16 个文件。
+上述 16 个既有文件合计 16,436,284 字节，其校验值继续有效，但只构成 IBM Plex 的已验证初始基线，不代表完整 MVP 白名单，也不要求其他字体提供相同档位。`FONT-ISSUE-001` 必须确定完整首发目录，并记录每个 typeface 的固定来源、开放许可证、实际字重、文件名、字节数、SHA-256 和目录合计体积；该事项关闭前字体构建不得通过发布门禁。构建必须验证元数据、唯一字重、文件白名单、字节数、SHA-256、固定来源提交和对应许可证原文。字体目录以预设 400 触发当前卡片所需资源，详情以九个预设值渲染并只加载浏览器为当前 typeface 匹配到的文件，不预取其他 typeface 文件。
 
 #### 6.1.4 翻译资源
 
@@ -876,7 +886,7 @@ P1 Tailwind 导出使用 UTF-8 文本，按调色板原始顺序生成 `--color-
 
 ### 7.1 用户界面设计总览
 
-应用包含产品入口、数据集选择、数据集调色板、调色板详情、字体预览和产品与来源信息六个页面。调色板与字体预览为并列一级入口。MVP 采用“中性工作室”设计系统：界面以中性、克制和内容优先为原则，不使用装饰性渐变、玻璃拟态或常驻装饰阴影。应用外壳不得从当前调色板提取主题色，调色板和字体预览也不得共享业务状态或视觉 Token。
+应用包含产品入口、数据集选择、数据集调色板、调色板详情、字体目录、字体详情和产品与来源信息七个页面。调色板与字体为并列一级入口。MVP 采用“中性工作室”设计系统：界面以中性、克制和内容优先为原则，不使用装饰性渐变、玻璃拟态或常驻装饰阴影。应用外壳不得从当前调色板提取主题色，调色板和字体模块也不得共享业务状态或视觉 Token。
 
 共同约束：
 
@@ -922,7 +932,7 @@ MVP 使用 `prefers-color-scheme` 跟随系统浅色或深色主题，不提供�
 - 页面内容最大宽度为 1200px，并水平居中；页面水平内边距在移动端、平板和桌面端分别为 16、24 和 32px；
 - 布局断点固定为移动端 `<768px`、平板 `768～1023px`、桌面端 `≥1024px`；
 - 调色板和数据集列表使用自适应网格，卡片最小宽度为 256px；可用宽度不足时退化为单列；
-- 桌面端字体控制区位于预览区旁，移动端移至预览区上方并允许折叠；
+- 字体目录使用 DOM 顺序稳定的响应式瀑布流；桌面端字体详情控制区位于预览区旁，移动端移至预览区上方并允许折叠；
 - 320px 宽度与 200% 缩放下不得产生阻断核心任务的双向滚动、遮挡或裁切。
 
 #### 7.1.4 组件视觉与交互基线
@@ -945,11 +955,12 @@ MVP 不要求另行提供 Figma 稿。设计系统以本文 Token、组件状态
 
 | 页面 | HashRouter 路由 | 主要职责 |
 | --- | --- | --- |
-| 产品入口 | `#/` | 进入调色板或字体预览 |
+| 产品入口 | `#/` | 进入调色板或字体目录 |
 | 数据集选择 | `#/palettes` | 浏览来源、版本和许可摘要 |
 | 数据集调色板 | `#/palettes/:datasetId` | 浏览当前来源的调色板 |
 | 调色板详情 | `#/palettes/:datasetId/:paletteId` | 格式、复制、对比度、来源与导出 |
-| 字体预览 | `#/typography` | 文本、字体、层级参数和观察模式 |
+| 字体目录 | `#/typography` | 内置字体卡片瀑布流和会话字体入口 |
+| 字体详情 | `#/typography/:typefaceId` | 元数据、四种文本、预设字重样张、字号/字重、层级参数和观察模式 |
 | 产品与来源信息 | `#/about` | 隐私、数据集、字体、许可和归属 |
 
 ```mermaid
@@ -958,10 +969,13 @@ flowchart TD
     Datasets --> List[数据集调色板 #/palettes/:datasetId]
     List --> Detail[调色板详情 #/palettes/:datasetId/:paletteId]
     Detail --> List
-    Home --> Type[字体预览 #/typography]
+    Home --> Type[字体目录 #/typography]
+    Type --> TypeDetail[字体详情 #/typography/:typefaceId]
     Home --> About[产品与来源信息 #/about]
     Datasets --> About
     Type --> About
+    TypeDetail --> Type
+    TypeDetail --> About
 ```
 
 ### 7.3 用例与用户功能
@@ -983,14 +997,14 @@ flowchart TD
 **结果：** 保持原始颜色顺序，并保留来源边界。  
 **需求：** `PR-PAL-002`、`PR-PAL-004`、`PR-EXP-001`。
 
-#### 7.3.3 预览字体和排版层级
+#### 7.3.3 浏览字体并检查字重和排版层级
 
-**用户目标：** 使用内置字体或当前会话本地字体检查文本层级。  
+**用户目标：** 从内置字体卡片中选择一个 typeface，并使用预设或自定义文本检查九个预设字重、字号和语义层级。
 **入口：** `#/typography`。  
-**流程：** 选择预设或编辑文本 → 选择字体/本地文件 → 调整某一层级参数 → 切换观察模式。  
-**验证：** 文件扩展名、20 MiB 上限、浏览器字体加载结果和参数范围。  
-**状态：** 字体加载中、加载失败、当前字体、已编辑文本覆盖确认。  
-**需求：** `PR-TYP-001`～`PR-TYP-004`、`PR-TYP-006`。
+**流程：** 浏览卡片 → 打开 `#/typography/:typefaceId` → 选择中文/English/中英混排/ASCII 或编辑文本 → 调整字重和字号 → 可选调整层级参数及观察模式。会话字体可从字体模块内另行选择。
+**验证：** `typefaceId`、元数据与实际字体文件的一致性、文件扩展名、20 MiB 上限、浏览器字体加载结果和参数范围；预设字重不要求存在同值的独立文件。
+**状态：** manifest/元数据加载中与失败、单个样张加载失败、当前字体、已编辑文本覆盖确认、字体未找到。
+**需求：** `PR-TYP-001`～`PR-TYP-006`。
 
 #### 7.3.4 检查颜色对比度
 
@@ -1039,10 +1053,10 @@ flowchart TD
 
 | 属性 | 设计 |
 | --- | --- |
-| 目的 | 静态托管下恢复页面、数据集、调色板及 P1 查询条件 |
-| 路径 | 第 7.2 节六个 HashRouter 路由 |
-| 校验 | `datasetId`、`paletteId` 必须与构建产物匹配 |
-| 失败 | 显示未找到状态及返回数据集选择入口 |
+| 目的 | 静态托管下恢复页面、数据集、调色板、字体详情及 P1 查询条件 |
+| 路径 | 第 7.2 节七个 HashRouter 路由 |
+| 校验 | `datasetId`、`paletteId`、`typefaceId` 必须与构建产物匹配 |
+| 失败 | 显示上下文未找到状态及对应稳定返回入口 |
 | 隐私 | URL 不包含字体文件、预览文本或用户创作内容 |
 
 ### 8.5 IF-005 GitHub Pages 发布接口
@@ -1106,7 +1120,7 @@ LCP、INP 和 CLS 使用 Core Web Vitals 的“良好”阈值。MVP 不接入�
 
 IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关键资源预算，但必须独立出现在构建报告中。应用界面的 IBM Plex Sans SC 使用 `font-display: optional`；慢速网络下允许持续使用已定义的系统回退字体，字体加载不得阻塞应用外壳、导航、数据浏览或控件显示，也不得造成应用外壳布局偏移。
 
-首页和调色板页面不得加载仅供字体预览使用的字族或字重。字体页面一次只请求当前显示所需的字体文件，不得预取全部 16 个字体文件；加载期间显示明确状态，并允许用户继续编辑文本和参数。只有 `FontFace` 加载成功后，预览区才可声明正在使用目标字体。在基线 Slow 4G 环境中，单个 IBM Plex Sans SC 字体的预览就绪预算为 25s。用户本地字体不产生网络传输，不计入资源预算，但仍必须遵守 20 MiB 文件上限和会话内单字体限制。
+首页和调色板页面不得加载仅供字体预览使用的字族或字重。字体目录只为可见卡片以预设 400 触发资源请求；字体详情以九个预设值渲染，只请求浏览器为当前 typeface 匹配到的实际样张文件，不得预取完整目录或其他 typeface 文件。加载期间显示明确状态，并允许用户继续编辑文本和参数。只有实际字体资源加载成功后，卡片或样张才可声明正在使用目标字体；预设值本身不得被描述为字体原生档位。单个 IBM Plex Sans SC WOFF2 的 25s 预算继续适用于其目录卡片；不同目录规模下首个可用样张和九个预设样张所需资源全部就绪预算由 `FONT-ISSUE-002` 在相同 Slow 4G 基线上确认。用户本地字体不产生网络传输，不计入资源预算，但仍必须遵守 20 MiB 文件上限和会话内单字体限制。
 
 颜色和排版参数变化只执行本地计算，不发起网络请求。字体、路由模块以及非当前来源的数据必须按需加载；暖缓存回归用于确认重复访问不会重新下载具有有效缓存标识的静态资源。
 
@@ -1115,6 +1129,8 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | ID | 事项 | 影响 | 状态 |
 | --- | --- | --- | --- |
 | `ISSUE-003` | 进一步细化首发数据集功能，再确定开放数据集清单、固定版本、首发分配、编排规则和最终许可证审查结果 | 48 组内容、交互范围、归属和再分发 | 待处理 |
+| `FONT-ISSUE-001` | 确定 IBM Plex 之外的完整首发内置字体清单，并固定每项的来源版本、开放许可证、实际字重、文件名、字节数、SHA-256 与目录合计体积 | 字体白名单、元数据、构建与发布门禁 | 待处理 |
+| `FONT-ISSUE-002` | 以首发目录中资源最大的代表字体测量九个预设字重渲染所需资源的渐进加载，并确定首个样张、全部样张及部分失败的性能预算 | 字体详情性能门禁和加载状态 | 待处理 |
 
 ### 9.3 已确认事项
 
@@ -1122,11 +1138,14 @@ IBM Plex Sans SC 的单个 WOFF2 文件为 3.8～4.0 MiB，不纳入 300 KiB 关
 | --- | --- | --- |
 | `ISSUE-001` | 使用 `colorjs.io@0.7.1` 的 `colorjs.io/fn` 入口；通过项目色彩适配器封装，固定使用 sRGB 目标和 `css` 色域映射方法，并由项目代码执行格式化及 Alpha 限制。 | 2026-10-07 |
 | `ISSUE-002` | 精确锁定 `tailwindcss@4.3.3` 与 `@tailwindcss/vite@4.3.3`；应用使用 Vite 插件和 CSS-first 配置；P1 导出使用 Tailwind CSS v4 顶层 `@theme` 变量，不包含 `@import`、v3 JavaScript 配置或默认主题重置。 | 2026-10-07 |
-| `ISSUE-004` | 从 IBM Plex 官方发布包固定四个 typeface；各使用 normal 400/500/600/700 的静态 WOFF2，共 16 个文件；完整来源提交、文件大小和 SHA-256 见第 6.1.3 节，校验和使用独立 `checksums.sha256` 保存。 | 2026-10-07 |
+| `ISSUE-004` | 从 IBM Plex 官方发布包固定四个 typeface；原始基线使用 normal 400/500/600/700 的 16 个静态 WOFF2，并以独立 `checksums.sha256` 保存校验值。该基线继续有效，但不再定义完整字体目录。 | 2026-10-07 |
 | `ISSUE-005` | 采用“中性工作室”设计系统；固定浅色/深色语义 Token、IBM Plex 界面字体、4px 间距序列、三档响应式布局和组件视觉基线；应用主题与调色板数据、字体观察模式保持隔离。 | 2026-10-07 |
 | `ISSUE-006` | 采用 360 × 800、Slow 4G 和 4 倍 CPU 降速作为移动性能基线；固定 LCP ≤ 2.5s、INP ≤ 200ms、CLS ≤ 0.1、TBT ≤ 200ms 及资源体积预算，并为 IBM Plex Sans SC 采用非阻塞延迟加载和独立 25s 预览就绪预算。 | 2026-10-07 |
 | `ISSUE-007` | 使用 Playwright Test 执行 Chromium、Firefox、WebKit、移动端和 320px 浏览器回归，使用 `@axe-core/playwright` 检查 WCAG 2.2 A/AA 可检测规则，使用 Lighthouse CI 执行性能门禁，并保留真实 200% 缩放、键盘和 NVDA 人工发布检查。 | 2026-10-07 |
 | `ISSUE-008` | 固定 Node.js 24.12.0、npm 11.6.2 及第 3.2.1 节的应用和测试依赖版本；直接依赖不使用浮动范围，提交 `package-lock.json` 并在 CI 中使用 `npm ci`。 | 2026-10-07 |
+| `ISSUE-009` | 字体模块采用卡片目录 → 字体详情结构；卡片使用固定中西文样张及名称/字族/字型页脚；详情提供中文、English、中英混排和 ASCII、自定义文本以及字重/字号控制。其“固定八字重”部分由 ISSUE-010 调整。 | 2026-10-08 |
+| `ISSUE-010` | 内置字体目录不限于 IBM Plex；IBM Plex Sans SC 保持默认项。字重使用 100～900 的常见百位值。其“只展示实际档位”部分由 ISSUE-011 调整；完整首发目录仍由 `FONT-ISSUE-001` 固定。 | 2026-10-08 |
+| `ISSUE-011` | 字体详情样张、字重控件和语义层级统一使用 100～900 九个预设值，不受当前字体实际文件档位限制；浏览器按 CSS 字体匹配规则渲染，界面不把预设值表述为字体原生档位。 | 2026-10-08 |
 
 ### 9.4 已延期能力
 

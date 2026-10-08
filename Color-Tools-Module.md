@@ -362,7 +362,7 @@ Color Tools 在 v0.1 中：
 - 没有 HashRouter 路由；
 - 没有一级或二级导航入口；
 - 没有禁用按钮或“即将推出”交互；
-- 不进入 MVP 的六页面自动化矩阵；
+- 不进入 MVP 的七页面自动化矩阵；
 - 不影响调色板和字体核心流程。
 
 ### 6.2 后续页面设计
@@ -540,6 +540,6 @@ MVP 只完整交付简体中文；若 Color Tools 与完整英文界面同时进
 | [Data Model](Data-Model) | 当前只读调色板模型与未来 Schema 入口 |
 | [Palette Module](Palette-Module) | 已存在格式切换、对比度和编译数据边界 |
 | [Design System](Design-System) | 未来页面的组件、响应式和无障碍约束 |
-| [Routes and Pages](Routes-and-Pages) | 当前六个页面和 v0.1 路由范围 |
+| [Routes and Pages](Routes-and-Pages) | 当前七个页面和 v0.1 路由范围 |
 | [Roadmap](Roadmap) | v0.2、v0.3 候选实施顺序 |
 | [FAQ](FAQ) | 用户可见的当前能力与延期说明 |
